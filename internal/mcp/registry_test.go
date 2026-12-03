@@ -122,8 +122,8 @@ func camel(s string) string {
 	return strings.Join(parts, "")
 }
 
-// opErr carries operator detail that no tool result may show.
-var opErr = errors.New("dial tcp 10.0.0.5:5432 (/home/op/x.go:42) goroutine 1 panic")
+// errOperator carries operator detail that no tool result may show.
+var errOperator = errors.New("dial tcp 10.0.0.5:5432 (/home/op/x.go:42) goroutine 1 panic")
 
 // callTool calls one tool and fails the test on a protocol error; a tool error is returned.
 func callTool(t *testing.T, cs *sdk.ClientSession, name string, args map[string]any) *sdk.CallToolResult {
@@ -173,7 +173,7 @@ func checkTextTool(t *testing.T, name string, args map[string]any, with func(ans
 	if got := mustOK(t, name, callTool(t, connect(t, newFake(), with("answer-42", nil)), name, args)); !strings.Contains(got, "answer-42") {
 		t.Errorf("%s: output %q lacks the handler's answer", name, got)
 	}
-	mustToolErr(t, name, callTool(t, connect(t, newFake(), with("", opErr)), name, args), "failed")
+	mustToolErr(t, name, callTool(t, connect(t, newFake(), with("", errOperator)), name, args), "failed")
 }
 
 // checkTicketAct covers dispatch, cancel and retry: one Control write, an OK naming the tool,
@@ -188,7 +188,7 @@ func checkTicketAct(t *testing.T, name, wantCall string) {
 	if c := f.Calls(); len(c) != 1 || c[0] != wantCall {
 		t.Errorf("%s: control calls %v, want [%s]", name, c, wantCall)
 	}
-	mustToolErr(t, name, callTool(t, connect(t, &spy{Control: newFake(), failWith: opErr}, factorymcp.Handlers{}), name, map[string]any{"ticket": "7"}), "failed")
+	mustToolErr(t, name, callTool(t, connect(t, &spy{Control: newFake(), failWith: errOperator}, factorymcp.Handlers{}), name, map[string]any{"ticket": "7"}), "failed")
 	checkReadOnly(t, name, true, map[string]any{"ticket": "7"})
 }
 

@@ -21,6 +21,6 @@ func TestToolListEvents(t *testing.T) {
 	}
 	mustToolErr(t, "list_events", callTool(t, cs, "list_events", map[string]any{"id": ""}), "id must not be empty")
 	mustToolErr(t, "list_events", callTool(t, connect(t, newFake().ControlOnly(), factorymcp.Handlers{}), "list_events", map[string]any{"id": "7"}), "history is unavailable")
-	mustToolErr(t, "list_events", callTool(t, connect(t, &spy{Control: newFake(), failWith: opErr}, factorymcp.Handlers{}), "list_events", map[string]any{"id": "7"}), "failed")
+	mustToolErr(t, "list_events", callTool(t, connect(t, &spy{Control: newFake(), failWith: errOperator}, factorymcp.Handlers{}), "list_events", map[string]any{"id": "7"}), "failed")
 	checkReadOnly(t, "list_events", false, nil)
 }

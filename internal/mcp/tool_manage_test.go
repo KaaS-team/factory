@@ -22,6 +22,6 @@ func TestToolManage(t *testing.T) {
 	if c := idle.Calls(); len(c) != 0 {
 		t.Errorf("idle board: control calls %v", c)
 	}
-	mustToolErr(t, "manage", callTool(t, connect(t, &spy{Control: newFake(), failWith: opErr}, factorymcp.Handlers{}), "manage", nil), "failed")
+	mustToolErr(t, "manage", callTool(t, connect(t, &spy{Control: newFake(), failWith: errOperator}, factorymcp.Handlers{}), "manage", nil), "failed")
 	checkReadOnly(t, "manage", true, nil)
 }

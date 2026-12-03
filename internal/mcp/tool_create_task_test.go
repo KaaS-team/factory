@@ -18,6 +18,6 @@ func TestToolCreateTask(t *testing.T) {
 	if c := f.Calls(); len(c) != 1 || c[0] != "create: t: b" {
 		t.Errorf("control calls %v", c)
 	}
-	mustToolErr(t, "create_task", callTool(t, connect(t, &spy{Control: newFake(), failWith: opErr}, factorymcp.Handlers{}), "create_task", map[string]any{"title": "t"}), "failed")
+	mustToolErr(t, "create_task", callTool(t, connect(t, &spy{Control: newFake(), failWith: errOperator}, factorymcp.Handlers{}), "create_task", map[string]any{"title": "t"}), "failed")
 	checkReadOnly(t, "create_task", true, map[string]any{"title": "t"})
 }

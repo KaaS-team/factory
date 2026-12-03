@@ -18,6 +18,6 @@ func TestToolListTickets(t *testing.T) {
 	if len(out.Tickets) != 2 || out.Tickets[0].ID != "7" || out.Tickets[1].ID != "8" {
 		t.Errorf("list_tickets = %s", got)
 	}
-	mustToolErr(t, "list_tickets", callTool(t, connect(t, &spy{Control: newFake(), failWith: opErr}, factorymcp.Handlers{}), "list_tickets", nil), "failed")
+	mustToolErr(t, "list_tickets", callTool(t, connect(t, &spy{Control: newFake(), failWith: errOperator}, factorymcp.Handlers{}), "list_tickets", nil), "failed")
 	checkReadOnly(t, "list_tickets", false, nil)
 }

@@ -17,6 +17,6 @@ func TestToolSteer(t *testing.T) {
 	if c := f.Calls(); len(c) != 1 || c[0] != "steer 7: rebase on main" {
 		t.Errorf("control calls %v", c)
 	}
-	mustToolErr(t, "steer", callTool(t, connect(t, &spy{Control: newFake(), failWith: opErr}, factorymcp.Handlers{}), "steer", args), "failed")
+	mustToolErr(t, "steer", callTool(t, connect(t, &spy{Control: newFake(), failWith: errOperator}, factorymcp.Handlers{}), "steer", args), "failed")
 	checkReadOnly(t, "steer", true, args)
 }

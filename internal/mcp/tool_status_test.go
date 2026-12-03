@@ -23,6 +23,6 @@ func TestToolStatus(t *testing.T) {
 		t.Errorf("detail = %s", one)
 	}
 	mustToolErr(t, "status", callTool(t, cs, "status", map[string]any{"ticket": "99"}), "not on the board")
-	mustToolErr(t, "status", callTool(t, connect(t, &spy{Control: newFake(), failWith: opErr}, factorymcp.Handlers{}), "status", nil), "failed")
+	mustToolErr(t, "status", callTool(t, connect(t, &spy{Control: newFake(), failWith: errOperator}, factorymcp.Handlers{}), "status", nil), "failed")
 	checkReadOnly(t, "status", false, nil)
 }
