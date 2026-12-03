@@ -1,0 +1,95 @@
+/* Board and inbox UX: the layout toggle, list view, J and K focus, evidence badges and ?full=1.
+   Only var(--ui-*) values, like app.css. Kept apart from app.css so run page work does not collide. */
+
+.fw-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ui-space-2) var(--ui-space-3);
+}
+.fw-keys {
+  font-size: var(--ui-type-xs);
+}
+
+/* Board | List: a segmented pair of links, so the view is a deep link */
+.fw-toggle {
+  display: inline-flex;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-md);
+  overflow: hidden;
+}
+.fw-toggle a {
+  padding: var(--ui-space-1) var(--ui-space-3);
+  color: var(--ui-muted);
+  font-size: var(--ui-type-sm);
+  text-decoration: none;
+}
+.fw-toggle a + a {
+  border-left: 1px solid var(--ui-border);
+}
+.fw-toggle a[aria-current='page'] {
+  background: var(--ui-surface);
+  color: var(--ui-text);
+  font-weight: 600;
+}
+.fw-toggle a:focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: -2px;
+}
+
+/* list view: the same sections stacked, one row per run */
+.fw-board[data-view='list'] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.fw-board[data-view='list'] > [data-col='needs'] {
+  order: -1;
+}
+.fw-board[data-view='list'] .fw-cards {
+  gap: 0;
+}
+.fw-board[data-view='list'] .fw-card {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--ui-space-1) var(--ui-space-3);
+  border-radius: 0;
+  border-width: 0 0 1px;
+  box-shadow: none;
+}
+.fw-board[data-view='list'] .fw-card:last-child {
+  border-bottom: 0;
+}
+.fw-board[data-view='list'] .fw-card-sub {
+  grid-column: 1 / -1;
+}
+
+/* evidence badges */
+.fw-badges {
+  gap: var(--ui-space-1);
+  font-size: var(--ui-type-xs);
+}
+
+/* J and K: the focused item, and the item a #run- or #item- link points at */
+[data-nav-item] {
+  scroll-margin-block: var(--ui-space-6);
+}
+[data-nav-item][data-current],
+[data-nav-item]:target {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 2px;
+}
+
+/* ?full=1: no nav, the page uses the whole width */
+.ui-shell.fw-full {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'top' 'main';
+}
+.ui-shell.fw-full > .ui-main {
+  max-width: none;
+}
+
+@media (max-width: 720px) {
+  .fw-board[data-view='list'] .fw-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

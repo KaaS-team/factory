@@ -4,8 +4,8 @@
 {{template "head" (head .Page.Title)}}
 <body>
 <a class="ui-button fw-skip" href="#main">Skip to content</a>
-<div class="ui-shell">
-<nav class="ui-nav" aria-label="Main">
+<div class="ui-shell{{if .Page.Full}} fw-full{{end}}">
+{{if not .Page.Full}}<nav class="ui-nav" aria-label="Main">
 <p class="ui-nav-brand">Factory</p>
 {{if ne .Page.Nav "signin"}}<ul>
 <li><a href="/"{{if eq .Page.Nav "board"}} aria-current="page"{{end}}>Board</a></li>
@@ -14,9 +14,10 @@
 {{if not .Page.Local}}{{if ne .Page.Nav "signin"}}<div class="ui-nav-foot fw-signout">
 <form method="post" action="/signout"><input type="hidden" name="csrf" value="{{.Page.CSRF}}">{{template "button" (button "Sign out" "submit" "")}}</form>
 </div>{{end}}{{end}}
-</nav>
+</nav>{{end}}
 <main class="ui-main" id="main" tabindex="-1">{{.Body}}</main>
 </div>
 <script src="/static/app.js" defer></script>
+<script src="/static/keys.js" defer></script>
 </body>
 </html>{{end}}
