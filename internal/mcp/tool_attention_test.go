@@ -21,7 +21,8 @@ type attnControl struct {
 
 func (a attnControl) Open(context.Context) ([]attention.Item, error) { return a.items, a.err }
 
-func TestAttentionTool(t *testing.T) {
+// TestToolAttention: attention lists the open items of an attention.Lister and hides a failure's cause.
+func TestToolAttention(t *testing.T) {
 	want := attention.Item{ID: "a1", Kind: attention.MergeApproval, Ticket: "T-1", Why: "needs approval"}
 	cs := connect(t, attnControl{Control: newFake(), items: []attention.Item{want}}, factorymcp.Handlers{})
 	r, err := cs.CallTool(t.Context(), &sdk.CallToolParams{Name: "attention"})
@@ -40,6 +41,12 @@ func TestAttentionTool(t *testing.T) {
 	if m := operatorDetail.FindString(text(t, r)); m != "" {
 		t.Fatalf("leaks %q", m)
 	}
+
+	// A Control without an attention list answers an empty list, not an error.
+	if got := mustOK(t, "attention", callTool(t, connect(t, newFake(), factorymcp.Handlers{}), "attention", nil)); got != `{"items":[]}` {
+		t.Errorf("no lister: %s", got)
+	}
+	checkReadOnly(t, "attention", false, nil)
 }
 
 func contains(s, sub string) bool { return strings.Contains(s, sub) }
