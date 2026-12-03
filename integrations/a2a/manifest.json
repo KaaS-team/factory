@@ -5,8 +5,8 @@
   "env": [
     "FACTORY_A2A_TOKEN"
   ],
-  "enable": "set `FACTORY_A2A_TOKEN` on the plane",
-  "module": "src/integrations/a2a.ts",
-  "contract": "tests/a2a-agui.test.ts",
+  "enable": "`factory a2a` with `FACTORY_A2A_TOKEN` set",
+  "entry": "internal/a2a",
+  "contract": "internal/a2a/a2a_test.go",
   "default": false
 }

@@ -3,18 +3,11 @@
   "kind": "tracker",
   "summary": "Jira Cloud or Data Center issues in one project.",
   "env": [
-    "JIRA_API_TOKEN"
+    "JIRA_API_TOKEN",
+    "JIRA_URL"
   ],
-  "enable": "`\"tracker\": {\"kind\": \"jira\", \"url\": \"...\", \"project\": \"SHOP\", \"tokenEnv\": \"JIRA_API_TOKEN\"}`",
-  "module": "src/adapters/trackers/jira.ts",
-  "contract": "tests/trackers-jira.test.ts",
-  "default": false,
-  "live": {
-    "test": "tests/live-trackers.test.ts",
-    "env": [
-      "FACTORY_LIVE_JIRA_URL",
-      "FACTORY_LIVE_JIRA_PROJECT",
-      "FACTORY_LIVE_JIRA_TOKEN"
-    ]
-  }
+  "enable": "`tracker: jira` and `repo: <project key>` in factory.yaml; set `JIRA_URL` and `JIRA_API_TOKEN`",
+  "entry": "internal/tracker/jira",
+  "contract": "internal/tracker/jira/jira_test.go",
+  "default": false
 }

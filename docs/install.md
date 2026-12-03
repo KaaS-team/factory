@@ -44,7 +44,8 @@ factory doctor
 ## Releasing
 
 `goreleaser` builds the four archives (`factory_<os>_<arch>.tar.gz`), the checksums file and the
-tap formula from `.goreleaser.yaml`. The release workflow runs on a `v*` tag and needs the `HOMEBREW_TAP_GITHUB_TOKEN` secret.
+tap formula from `.goreleaser.yaml`. The release workflow runs on a `v*` tag and needs the `HOMEBREW_TAP_DEPLOY_KEY` secret: the private half of a write deploy key on
+`KaaS-team/homebrew-tap`. Without it the release still ships and the formula push is skipped.
 
 The binary reports its build with `factory --version`: version, commit and date.
 
