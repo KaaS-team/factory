@@ -51,8 +51,15 @@ Windows, and `factory upgrade` does not replace a Windows binary.
 
 ## Container image and Helm chart
 
-The release does not publish a container image or a Helm chart yet. The chart source is in
-`deploy/helm/factory`.
+No release has published a container image or a Helm chart yet, and the next one will not either:
+the image and chart jobs are staged in `ci/release.yml` and run only once that file replaces
+`.github/workflows/release.yml`. From then on each release pushes `ghcr.io/kaas-team/factory:<version>`
+and publishes the chart in `deploy/helm/factory`:
+
+```sh
+helm repo add factory https://kaas-team.github.io/factory
+helm install factory factory/factory
+```
 
 ## Next
 
@@ -63,12 +70,29 @@ factory doctor
 `factory first-run --dry-run` also needs the `auditor` binary on your `PATH`; `factory doctor` warns when it is missing, and the
 error prints the install command.
 
+## Trackers and dispatchers
+
+`factory init --tracker` takes `github`, `linear`, `jira`, `gitlab` or `azure`. The `repo` key names
+the project in that tracker, and the tracker reads its credentials from the environment, never
+from a file:
+
+| `tracker` | `repo` holds | Variables |
+|---|---|---|
+| `github` | `owner/name` | `GITHUB_TOKEN`, or `GITHUB_APP_PRIVATE_KEY` with the `github_app` keys; `GITHUB_API_URL` |
+| `linear` | the team | `LINEAR_API_KEY`, `LINEAR_API_URL` |
+| `jira` | the project | `JIRA_API_TOKEN`, `JIRA_URL` |
+| `gitlab` | the project | `GITLAB_TOKEN`, `GITLAB_URL` |
+| `azure` | the project | `AZURE_DEVOPS_TOKEN`, `AZURE_DEVOPS_ORG_URL` |
+
+`factory init --dispatcher` takes `local` (the default), `claude-cloud`, `fire` or `k8s`; `k8s` is
+configured as in [k8s.md](k8s.md).
+
 ## Releasing
 
 `goreleaser` builds the archives for darwin, linux and windows on amd64 and arm64
 (`factory_<os>_<arch>.tar.gz`, `.zip` on windows), the checksums file and the tap formula from
-`.goreleaser.yaml`. The image and chart jobs are staged in `ci/release.yml` and run only once that file
-replaces `.github/workflows/release.yml`. `scripts/release.sh` holds the steps for cutting a release. The release workflow runs on a `v*` tag and needs the `HOMEBREW_TAP_DEPLOY_KEY` secret: the private half of a write deploy key on
+`.goreleaser.yaml`, plus the same set as `factory-ee_<os>_<arch>` built with `-tags ee` and carrying
+`ee/LICENSE`. `scripts/release.sh` holds the steps for cutting a release. The release workflow runs on a `v*` tag and needs the `HOMEBREW_TAP_DEPLOY_KEY` secret: the private half of a write deploy key on
 `KaaS-team/homebrew-tap`. Without it the release still ships and the formula push is skipped.
 
 The binary reports its build with `factory --version`: version, commit and date.

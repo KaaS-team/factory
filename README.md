@@ -10,20 +10,10 @@ Inside the repository you want to automate:
 ```sh
 factory doctor
 factory init --tier solo --tracker github --yes
-factory first-run --ready
+factory first-run --dry-run
 ```
 
-`doctor` checks your tools. `init` writes `factory.yaml` into your repo's `.factory` folder; it takes
-the repo from `--repo owner/name` or the `origin` remote, and with the `github` tracker it stops when
-neither gives one. Without `--yes` it asks its questions in a terminal form (`--accessible` for plain
-prompts), and it exits with an error when stdin is not a terminal. Trackers: `github`, `linear`,
-`jira`, `gitlab`, `azure`. Dispatchers: `local` (the default), `claude-cloud`, `fire`, `k8s`.
-`first-run --ready` checks that the repo builds, tests and has a gate, and changes nothing.
-`first-run --dry-run` goes further: it audits the repository and lists the first fixes, and needs the
-`auditor` binary on your `PATH`.
-
-On a real repo, run `factory onboard` instead of `init`: it writes a shadow-mode config and lists the
-gaps. Running both needs `--force` on the second, which overwrites the first.
+`doctor` checks your tools. `init` writes `factory.yaml` into your repo's `.factory` folder; `--tracker github` needs `owner/name` from `--repo` or the `origin` remote, and without `--yes` init needs a terminal. `first-run --dry-run` audits the repository with the `auditor` binary, lists the first fixes, and changes nothing. On a real repo, run `factory onboard` instead of `init`: it writes a shadow-mode config and lists the gaps. Trackers and dispatchers: [docs/install.md](docs/install.md).
 
 ## The loop
 
@@ -56,10 +46,7 @@ Or, with no sudo (installs to `$HOME/.local/bin`, checks the checksum first):
 curl -fsSL https://raw.githubusercontent.com/KaaS-team/factory/main/install.sh | sh
 ```
 
-Or build from a clone with Go 1.26 or newer: `go build -o factory ./cmd/factory`. More in [docs/install.md](docs/install.md).
-
-The enterprise build (`go build -tags ee ./cmd/factory`, or the `factory-ee_<os>_<arch>` archive from
-the next release) adds the `policy` and `scim` commands and carries `ee/LICENSE`.
+Or build from a clone with Go 1.26 or newer: `go build -o factory ./cmd/factory`; add `-tags ee` for the enterprise build with the `policy` and `scim` commands (`ee/LICENSE`). More in [docs/install.md](docs/install.md).
 
 ## CLI
 
@@ -119,17 +106,6 @@ Pick one with `factory init --tier <name>`. Each tier is a preset you can edit a
 Settings come from layers, lowest to highest: defaults, the org file, the team file, the repository
 file, `FACTORY_*` variables, and flags. The org layer is a ceiling. Every key is in
 [docs/config.md](docs/config.md).
-
-The `repo` key names the project in the tracker, and each tracker reads its token and address from
-the environment, never from a file:
-
-| `tracker` | `repo` holds | Variables |
-|---|---|---|
-| `github` | `owner/name` | `GITHUB_TOKEN`, or `GITHUB_APP_PRIVATE_KEY` with the `github_app` keys; `GITHUB_API_URL` |
-| `linear` | the team | `LINEAR_API_KEY`, `LINEAR_API_URL` |
-| `jira` | the project | `JIRA_API_TOKEN`, `JIRA_URL` |
-| `gitlab` | the project | `GITLAB_TOKEN`, `GITLAB_URL` |
-| `azure` | the project | `AZURE_DEVOPS_TOKEN`, `AZURE_DEVOPS_ORG_URL` |
 
 ## Links
 

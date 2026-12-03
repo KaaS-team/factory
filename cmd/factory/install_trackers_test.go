@@ -6,10 +6,10 @@ import (
 	"testing"
 )
 
-// TestReadmeNamesTrackerEnv: every tracker's row in the README tracker table names the variables its
+// TestInstallDocNamesTrackerEnv: every tracker's row in the tracker table in docs/install.md names the variables its
 // adapter reads, so a user of a new tracker is not left guessing.
-func TestReadmeNamesTrackerEnv(t *testing.T) {
-	readme, err := os.ReadFile("../../README.md")
+func TestInstallDocNamesTrackerEnv(t *testing.T) {
+	doc, err := os.ReadFile("../../docs/install.md")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -23,21 +23,21 @@ func TestReadmeNamesTrackerEnv(t *testing.T) {
 	for name := range trackers {
 		vars, ok := want[name]
 		if !ok {
-			t.Errorf("tracker %q has no expected variables here; add its row to README.md and this test", name)
+			t.Errorf("tracker %q has no expected variables here; add its row to docs/install.md and this test", name)
 			continue
 		}
 		row := ""
-		for _, line := range strings.Split(string(readme), "\n") {
+		for _, line := range strings.Split(string(doc), "\n") {
 			if strings.HasPrefix(line, "| `"+name+"` |") {
 				row = line
 			}
 		}
 		if row == "" {
-			t.Errorf("README.md has no tracker row for %q", name)
+			t.Errorf("docs/install.md has no tracker row for %q", name)
 		}
 		for _, v := range vars {
 			if !strings.Contains(row, "`"+v+"`") {
-				t.Errorf("README.md row for %q does not name %s", name, v)
+				t.Errorf("docs/install.md row for %q does not name %s", name, v)
 			}
 		}
 	}
