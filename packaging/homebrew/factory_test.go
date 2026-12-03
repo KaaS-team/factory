@@ -2,6 +2,7 @@ package homebrew
 
 import (
 	"os"
+	"os/exec"
 	"regexp"
 	"slices"
 	"strings"
@@ -94,6 +95,59 @@ func TestGoreleaserShipsEEArchive(t *testing.T) {
 	for _, b := range cfg.Brews {
 		if !slices.Equal(b.IDs, []string{"factory"}) {
 			t.Errorf("brew ids %v, want [factory]", b.IDs)
+		}
+	}
+}
+
+// TestGoreleaserBuildsWindows: both builds target windows on amd64 and arm64, and every archive packs
+// windows as a zip (tar.gz is not native there). The formula stays darwin and linux only.
+func TestGoreleaserBuildsWindows(t *testing.T) {
+	raw, err := os.ReadFile("../../.goreleaser.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cfg struct {
+		Builds []struct {
+			ID     string
+			Goos   []string `yaml:"goos"`
+			Goarch []string `yaml:"goarch"`
+		}
+		Archives []struct {
+			ID        string
+			Overrides []struct {
+				Goos    string   `yaml:"goos"`
+				Formats []string `yaml:"formats"`
+			} `yaml:"format_overrides"`
+		}
+	}
+	if err := yaml.Unmarshal(raw, &cfg); err != nil {
+		t.Fatal(err)
+	}
+	for _, b := range cfg.Builds {
+		if !slices.Contains(b.Goos, "windows") || !slices.Contains(b.Goarch, "amd64") || !slices.Contains(b.Goarch, "arm64") {
+			t.Errorf("build %s: goos %v goarch %v, want windows on amd64 and arm64", b.ID, b.Goos, b.Goarch)
+		}
+	}
+	for _, a := range cfg.Archives {
+		zip := false
+		for _, o := range a.Overrides {
+			zip = zip || (o.Goos == "windows" && slices.Equal(o.Formats, []string{"zip"}))
+		}
+		if !zip {
+			t.Errorf("archive %s has no windows zip override", a.ID)
+		}
+	}
+}
+
+// TestWindowsBuildsCompile cross-compiles both goreleaser builds for windows, so a unix-only file
+// without a windows twin fails the gate and not the release run.
+func TestWindowsBuildsCompile(t *testing.T) {
+	for _, tags := range []string{"", "ee"} {
+		cmd := exec.Command("go", "build", "-tags="+tags, "-o", os.DevNull, "./cmd/factory")
+		cmd.Dir = "../.."
+		cmd.Env = append(os.Environ(), "GOOS=windows", "GOARCH=amd64", "CGO_ENABLED=0")
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Errorf("windows build (tags %q): %v\n%s", tags, err, out)
 		}
 	}
 }
