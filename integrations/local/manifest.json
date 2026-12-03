@@ -1,10 +1,10 @@
 {
   "name": "local",
   "kind": "runtime",
-  "summary": "Runs gates and checks in the worktree on this machine.",
+  "summary": "Runs each session in a git worktree on this machine, jailed when `sandbox` is on (the default) and the host can enforce it.",
   "env": [],
-  "enable": "the default",
-  "module": "src/adapters/local/execution.ts",
-  "contract": "tests/adapters.test.ts",
-  "default": true
+  "enable": "`dispatcher: local` in factory.yaml",
+  "entry": "internal/dispatch/local",
+  "contract": "internal/dispatch/local/local_test.go",
+  "default": false
 }

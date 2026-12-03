@@ -3,17 +3,11 @@
   "kind": "tracker",
   "summary": "Linear issues in one team.",
   "env": [
-    "LINEAR_API_KEY"
+    "LINEAR_API_KEY",
+    "LINEAR_API_URL"
   ],
-  "enable": "`\"tracker\": {\"kind\": \"linear\", \"team\": \"ENG\", \"tokenEnv\": \"LINEAR_API_KEY\"}`",
-  "module": "src/adapters/trackers/linear.ts",
-  "contract": "tests/trackers-linear.test.ts",
-  "default": false,
-  "live": {
-    "test": "tests/live-trackers.test.ts",
-    "env": [
-      "FACTORY_LIVE_LINEAR_KEY",
-      "FACTORY_LIVE_LINEAR_TEAM"
-    ]
-  }
+  "enable": "`tracker: linear` and `repo: <team key>` in factory.yaml; set `LINEAR_API_KEY`",
+  "entry": "internal/tracker/linear",
+  "contract": "internal/tracker/linear/linear_test.go",
+  "default": false
 }
