@@ -541,6 +541,36 @@ func TestSignIn(t *testing.T) {
 	}
 }
 
+// TestSignInNextStaysOnSite signs in through the real handler with each next value and checks
+// that the redirect is a path on this site: anything else lands on "/".
+func TestSignInNextStaysOnSite(t *testing.T) {
+	h := enterprise(newFleet(t))
+	for _, c := range []struct{ next, want string }{
+		{"/runs/101", "/runs/101"},
+		{"/runs/101?tab=log", "/runs/101?tab=log"},
+		{"/", "/"},
+		{"", "/"},
+		{"runs/101", "/"},
+		{"//evil.example", "/"},
+		{"///evil.example", "/"},
+		{"https://evil.example", "/"},
+		{"/\\evil.example", "/"},
+		{"/runs\\..\\..\\evil", "/"},
+		{"/\t/evil.example", "/"},
+		{"/\n/evil.example", "/"},
+		{"/\r/evil.example", "/"},
+		{"/\x00/evil.example", "/"},
+		{"/\x7f/evil.example", "/"},
+		{"/runs/101\t", "/"},
+		{"/%2F/evil.example", "/"},
+	} {
+		rec := call(t, h, "POST", "/signin?next="+url.QueryEscape(c.next), "", url.Values{"token": {"viewer"}})
+		if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != c.want {
+			t.Errorf("next=%q: %d Location %q, want %q", c.next, rec.Code, rec.Header().Get("Location"), c.want)
+		}
+	}
+}
+
 // ssoIdentity answers the SSO session kind only, as the enterprise session identity does.
 type ssoIdentity struct{ fakeIdentity }
 
