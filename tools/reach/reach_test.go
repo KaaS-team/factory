@@ -16,21 +16,19 @@ const module = "github.com/KaaS-team/factory/"
 
 // testOnly packages hold tests or test fakes. No command imports them by design.
 var testOnly = map[string]string{
-	"internal/api/porttest":               "fake ports used by cmd/factory tests",
-	"internal/conformance":                "Symphony spec matrix, tests only",
-	"internal/dispatch/broker/brokertest": "fake for the broker tests",
-	"internal/e2e":                        "whole-loop test, tests only",
-	"internal/e2e/enterprise":             "enterprise end-to-end test, tests only",
-	"internal/provenance":                 "checks THIRD_PARTY_NOTICES.md in a test",
-	"internal/store/conformance":          "suite that internal/store/crypt tests run",
-	"internal/template":                   "skills test only, no non-test code",
+	"internal/api/porttest":      "fake ports used by cmd/factory tests",
+	"internal/conformance":       "Symphony spec matrix, tests only",
+	"internal/e2e":               "whole-loop test, tests only",
+	"internal/e2e/enterprise":    "enterprise end-to-end test, tests only",
+	"internal/provenance":        "checks THIRD_PARTY_NOTICES.md in a test",
+	"internal/store/conformance": "suite that internal/store/crypt tests run",
+	"internal/template":          "skills test only, no non-test code",
 }
 
 // pendingWiring packages are finished but no command calls them yet. Each needs a wiring ticket.
 // Wire one, then delete its line: the test fails if a listed package is reached.
 var pendingWiring = map[string]string{
 	"internal/api/analytics":    "analytics routes: mount in `factory serve` once an ee Identity and Authorizer are configured (F12 follow-up)",
-	"internal/dispatch/k8s":     "per-task Kubernetes sandbox runner (F4): the F3 worker selects it, wire it there",
 	"internal/egress":           "policy-driven CONNECT proxy (F4): the F3 worker starts it beside the runner",
 	"internal/eval/judgecache":  "judge verdict cache: wire into `factory eval`",
 	"internal/eval/replay":      "recorded eval replay: wire into `factory eval`",
@@ -39,7 +37,6 @@ var pendingWiring = map[string]string{
 	"internal/observe/sampling": "trace sampling and OTLP usage mapping: wire into the observer",
 	"internal/packs/astgrep":    "ast-grep pack: wire into `factory pack`",
 	"internal/packs/depup":      "dependency-update tickets: wire into the cron scheduler",
-	"internal/sandbox":          "environment.toml schema, snapshot cache and log redactor (F4): used by internal/dispatch/k8s",
 	"internal/store/crypt":      "encrypted checkpoint store: wire into the store open path",
 	"internal/tracker/safeout":  "agent write path: wire into the tracker apply stage",
 	"pkg/agentrun":              "public dispatcher surface for other KaaS modules: re-export, keep",

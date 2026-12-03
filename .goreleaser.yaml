@@ -11,11 +11,29 @@ builds:
     goarch: [amd64, arm64]
     ldflags:
       - -s -w -X main.version={{.Version}} -X main.commit={{.Commit}} -X main.date={{.Date}}
+  # The enterprise build: the same command with the ee packages compiled in (ee/LICENSE).
+  - id: factory-ee
+    main: ./cmd/factory
+    binary: factory
+    flags: [-tags=ee]
+    env:
+      - CGO_ENABLED=0
+    goos: [darwin, linux]
+    goarch: [amd64, arm64]
+    ldflags:
+      - -s -w -X main.version={{.Version}} -X main.commit={{.Commit}} -X main.date={{.Date}}
 
 archives:
   - id: factory
+    ids: [factory]
     formats: [tar.gz]
     name_template: "factory_{{ .Os }}_{{ .Arch }}"
+  # A separate archive name, so the brew formula and anything fetching factory_<os>_<arch> get the open build.
+  - id: factory-ee
+    ids: [factory-ee]
+    formats: [tar.gz]
+    name_template: "factory-ee_{{ .Os }}_{{ .Arch }}"
+    files: [ee/LICENSE]
 
 checksum:
   name_template: checksums.txt
