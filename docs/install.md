@@ -51,6 +51,28 @@ helm repo add factory https://kaas-team.github.io/factory
 helm install factory factory/factory
 ```
 
+## Notifications
+
+Alerts are off until `notify.channels` lists a channel: `slack`, `telegram`, `discord`, `email`,
+`webhook` or `pagerduty`. The other `notify.*` keys in [config.md](config.md) hold chat ids, SMTP
+addresses and endpoints. Secrets come only from environment variables: `KAAS_SLACK_WEBHOOK_URL`,
+`KAAS_TELEGRAM_BOT_TOKEN`, `KAAS_DISCORD_WEBHOOK_URL`, `KAAS_NOTIFY_WEBHOOK_URL` (signed with
+`KAAS_NOTIFY_WEBHOOK_SECRET` when set), `KAAS_PAGERDUTY_ROUTING_KEY`, and `KAAS_SMTP_USER` with
+`KAAS_SMTP_PASSWORD`. A listed channel whose variable is unset stops the command.
+
+`factory run` and `factory serve` alert on a stalled ticket and on a ticket that failed three
+times. `factory serve` also alerts when a ticket crosses 80% and 100% of its budget, and sends each
+open merge approval that links a GitHub PR, pinned to the PR head SHA it reads with `GITHUB_TOKEN`.
+
+With `slack` listed and `KAAS_SLACK_SIGNING_SECRET` and `KAAS_APPROVAL_TOKEN_KEY` set, the Slack
+message carries Approve and Reject buttons. Point the Slack app's interactivity URL at
+/intake/slack/actions on the serve listener. Only ids in `notify.approvers` (such as `slack:U123`)
+may answer, and that key cannot be set from a repository file. An approval is refused when the PR
+head moved after the request. `factory doctor` lists the configured channels.
+
+Sensitive file alerts are not wired yet: the run loop does not hand its observations to the
+notifier.
+
 ## Next
 
 ```sh
