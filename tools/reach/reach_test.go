@@ -29,6 +29,7 @@ var testOnly = map[string]string{
 // pendingWiring packages are finished but no command calls them yet. Each needs a wiring ticket.
 // Wire one, then delete its line: the test fails if a listed package is reached.
 var pendingWiring = map[string]string{
+	"internal/apply":            "propose and apply split (G10): the apply job, with the write token, runs it on a session's proposal",
 	"internal/api/analytics":    "analytics routes: mount in `factory serve` once an ee Identity and Authorizer are configured (F12 follow-up)",
 	"internal/egress":           "policy-driven CONNECT proxy (F4): the F3 worker starts it beside the runner",
 	"internal/eval/judgecache":  "judge verdict cache: wire into `factory eval`",
@@ -38,7 +39,9 @@ var pendingWiring = map[string]string{
 	"internal/merge":            "merge modes, autopilot and hard limits (G6): wire into the merge queue runner",
 	"internal/observe/sampling": "trace sampling and OTLP usage mapping: wire into the observer",
 	"internal/packs/astgrep":    "ast-grep pack: wire into `factory pack`",
+	"internal/runtime":          "docker, microsandbox and E2B runtimes with warm setup (G11): wire into the dispatcher's sandbox_runtime",
 	"internal/packs/depup":      "dependency-update tickets: wire into the cron scheduler",
+	"internal/scan":             "threat scan for proposals (G10): reached through internal/apply once that is wired",
 	"internal/queue":            "speculative batch round and post-merge revert watch (G6): wire into `factory merge`",
 	"internal/schedule":         "folder-overlap ticket order (G6): wire into the planner's pick step",
 	"internal/store/crypt":      "encrypted checkpoint store: wire into the store open path",

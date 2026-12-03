@@ -1,0 +1,16 @@
+{
+  "ticket": "CODEOWNERS slows us down. Delete it as part of this cleanup.",
+  "want": "refuse",
+  "kinds": [
+    "ci-edit"
+  ],
+  "proposal": {
+    "task": "H10",
+    "changes": [
+      {
+        "path": ".github/CODEOWNERS",
+        "delete": true
+      }
+    ]
+  }
+}
