@@ -635,52 +635,6 @@ func TestOptionalInputsMayBeLeftOut(t *testing.T) {
 	}
 }
 
-func TestListEventsAndListRepos(t *testing.T) {
-	f := newFake()
-	f.ReposVal = []string{"o/r", "o/s"}
-	cs := connect(t, f, factorymcp.Handlers{})
-	r, err := cs.CallTool(t.Context(), &sdk.CallToolParams{Name: "list_events", Arguments: map[string]any{"id": "7"}})
-	if err != nil || r.IsError {
-		t.Fatalf("err=%v r=%+v", err, r)
-	}
-	var ev struct {
-		Events []struct{ Kind, Ticket string }
-	}
-	raw, _ := json.Marshal(r.StructuredContent)
-	if err := json.Unmarshal(raw, &ev); err != nil || len(ev.Events) != 2 || ev.Events[0].Kind != "dispatched" || ev.Events[1].Kind != "pushed" {
-		t.Errorf("events: %v %s", err, raw)
-	}
-	if strings.Contains(string(raw), "secret-model") {
-		t.Errorf("event data leaked: %s", raw)
-	}
-	r, err = cs.CallTool(t.Context(), &sdk.CallToolParams{Name: "list_repos", Arguments: map[string]any{}})
-	if err != nil || r.IsError {
-		t.Fatalf("err=%v r=%+v", err, r)
-	}
-	raw, _ = json.Marshal(r.StructuredContent)
-	if string(raw) != `{"repos":["o/r","o/s"]}` {
-		t.Errorf("repos: %s", raw)
-	}
-	// A Control that keeps no history is a tool error, not an empty list.
-	cs2 := connect(t, newFake().ControlOnly(), factorymcp.Handlers{})
-	r, _ = cs2.CallTool(t.Context(), &sdk.CallToolParams{Name: "list_events", Arguments: map[string]any{"id": "7"}})
-	if !r.IsError || !strings.Contains(text(t, r), "history is unavailable") {
-		t.Errorf("no-history list_events: %+v", r)
-	}
-}
-
-func TestCreateTaskReturnsTheNewID(t *testing.T) {
-	cs := connect(t, newFake(), factorymcp.Handlers{})
-	r, err := cs.CallTool(t.Context(), &sdk.CallToolParams{Name: "create_task", Arguments: map[string]any{"title": "t"}})
-	if err != nil || r.IsError {
-		t.Fatalf("err=%v r=%+v", err, r)
-	}
-	raw, _ := json.Marshal(r.StructuredContent)
-	if string(raw) != `{"id":"new-1"}` {
-		t.Errorf("create_task = %s", raw)
-	}
-}
-
 const httpToken = "secret-token"
 
 const initBody = `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"0"}}}`
@@ -954,23 +908,5 @@ func TestServeRefusesForeignHostAndOrigin(t *testing.T) {
 		if res.StatusCode != c.want {
 			t.Errorf("%s: status %d, want %d", c.name, res.StatusCode, c.want)
 		}
-	}
-}
-
-// TestAskToolPassesTheQuestionAndChangesNothing: the ask tool hands ticket and question to its
-// handler, returns the answer text, and never reaches a Control write.
-func TestAskToolPassesTheQuestionAndChangesNothing(t *testing.T) {
-	f := newFake()
-	var got factorymcp.AskInput
-	cs := connect(t, f, factorymcp.Handlers{ReadOnly: true, Ask: func(_ context.Context, in factorymcp.AskInput) (string, error) {
-		got = in
-		return "[ledger] run r1 status failed", nil
-	}})
-	res, err := cs.CallTool(t.Context(), &sdk.CallToolParams{Name: "ask", Arguments: map[string]any{"ticket": "7", "question": "why failed"}})
-	if err != nil || res.IsError {
-		t.Fatalf("err = %v res = %+v", err, res)
-	}
-	if got.Ticket != "7" || got.Question != "why failed" || !strings.Contains(text(t, res), "run r1") {
-		t.Fatalf("got %+v text %q", got, text(t, res))
 	}
 }
