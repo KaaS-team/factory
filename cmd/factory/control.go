@@ -18,6 +18,7 @@ import (
 	"github.com/KaaS-team/factory/internal/config"
 	"github.com/KaaS-team/factory/internal/core"
 	"github.com/KaaS-team/factory/internal/dispatch/fire"
+	"github.com/KaaS-team/factory/internal/dispatch/k8s"
 	"github.com/KaaS-team/factory/internal/dispatch/local"
 	"github.com/KaaS-team/factory/internal/dispatch/routines"
 	"github.com/KaaS-team/factory/internal/dispatch/shadow"
@@ -143,6 +144,19 @@ var dispatchers = map[string]func(context.Context, config.Config) (api.Dispatche
 			}
 		}
 		return local.New(ctx, cfg)
+	},
+	"k8s": func(ctx context.Context, c config.Config) (api.Dispatcher, error) {
+		cfg, err := k8s.FromEnv(os.Getenv, os.ReadFile)
+		if err != nil {
+			return nil, err
+		}
+		repo, err := os.Getwd()
+		if err != nil {
+			return nil, err
+		}
+		cfg.Source = local.GitWorktrees{Repo: repo, Root: filepath.Join(repo, ".factory", "worktrees")}.Add
+		cfg.MaxConcurrent = c.Slots
+		return k8s.New(ctx, cfg)
 	},
 }
 

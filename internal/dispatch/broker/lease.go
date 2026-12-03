@@ -1,3 +1,5 @@
+// Package broker leases jobs to self-hosted workers: hashed pool tokens, a worker registry,
+// one lease per job and re-leasing when a worker stops heartbeating.
 package broker
 
 import (
