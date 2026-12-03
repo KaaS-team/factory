@@ -12,6 +12,7 @@ import (
 
 	"github.com/KaaS-team/factory/ee/contract"
 	"github.com/KaaS-team/factory/internal/api"
+	"github.com/KaaS-team/factory/internal/events"
 	"github.com/KaaS-team/factory/internal/redact"
 )
 
@@ -42,11 +43,12 @@ func hidden(kind string) bool {
 }
 
 // scrub returns the event as a viewer may see it, and false when they may not see it at all.
+// Raw agent output shows only to an operator: it can carry hosts, model names and stack traces.
 func scrub(e api.Event, operator bool) (api.Event, bool) {
 	if operator {
 		return e, true
 	}
-	if hidden(e.Kind) {
+	if hidden(e.Kind) || e.Kind == events.KindOutput {
 		return e, false
 	}
 	var d map[string]any
@@ -103,6 +105,22 @@ func timelineEvent(e api.Event) ui.TimelineEvent {
 	return ui.TimelineEvent{Time: e.Time.UTC().Format(time.DateTime), Title: t, Body: body, Status: eventStatus[e.Kind]}
 }
 
+// termText is one chunk of agent output as the terminal pane shows it: control sequences gone and
+// secrets redacted.
+type termText struct {
+	Stream string `json:"stream"`
+	Text   string `json:"text"`
+}
+
+// terminal returns the pane text for an output event, and false for any other event.
+func terminal(e api.Event) (termText, bool) {
+	c, err := events.Parse(e)
+	if err != nil {
+		return termText{}, false
+	}
+	return termText{Stream: c.Stream, Text: redact.Secrets(events.Plain(c.Text))}, true
+}
+
 type runView struct {
 	Slot        api.Slot
 	Chip        ui.Chip
@@ -110,6 +128,7 @@ type runView struct {
 	Ready       bool // a ready ticket with no session yet
 	Timeline    ui.Timeline
 	Log         ui.Log
+	Terminal    []termText // the run's past output, for an operator
 	HasHistory  bool
 	HistoryErr  string
 	CanRetry    bool
@@ -204,6 +223,12 @@ func (s *server) run(w http.ResponseWriter, r *http.Request) {
 			if !ok {
 				continue
 			}
+			if e.Kind == events.KindOutput {
+				if t, isOut := terminal(e); isOut {
+					v.Terminal = append(v.Terminal, t)
+				}
+				continue
+			}
 			v.Timeline.Events = append(v.Timeline.Events, timelineEvent(e))
 			v.Log.Lines = append(v.Log.Lines, logLine(e))
 		}
@@ -261,6 +286,9 @@ func (s *server) events(w http.ResponseWriter, r *http.Request) {
 	repos := s.repoOf(r)
 	p := principal(r)
 	s.stream(w, r, func(e api.Event) bool {
+		if e.Kind == events.KindOutput {
+			return false // output changes no board or inbox; refreshing on each chunk would flood them
+		}
 		if e.Ticket == "" {
 			return true
 		}
@@ -307,7 +335,17 @@ func (s *server) stream(w http.ResponseWriter, r *http.Request, keep func(api.Ev
 			if !ok || !keep(e) {
 				continue
 			}
-			line, err := json.Marshal(liveEvent{Ticket: e.Ticket, Kind: e.Kind, Timeline: timelineEvent(e), Log: logLine(e)})
+			le := liveEvent{Ticket: e.Ticket, Kind: e.Kind}
+			if e.Kind == events.KindOutput {
+				t, isOut := terminal(e)
+				if !isOut {
+					continue
+				}
+				le.Output = &t
+			} else {
+				le.Timeline, le.Log = timelineEvent(e), logLine(e)
+			}
+			line, err := json.Marshal(le)
 			if err != nil {
 				continue
 			}
@@ -317,10 +355,11 @@ func (s *server) stream(w http.ResponseWriter, r *http.Request, keep func(api.Ev
 	}
 }
 
-// liveEvent is one SSE message.
+// liveEvent is one SSE message: a timeline entry and log line, or for an output event, terminal text.
 type liveEvent struct {
 	Ticket   api.TicketID     `json:"ticket,omitempty"`
 	Kind     string           `json:"kind"`
 	Timeline ui.TimelineEvent `json:"timeline"`
 	Log      ui.LogLine       `json:"log"`
+	Output   *termText        `json:"output,omitempty"`
 }
