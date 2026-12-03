@@ -93,6 +93,9 @@ var actionLabel = map[attention.Action]string{
 	attention.Approve: "Approve", attention.Reject: "Reject", attention.Retry: "Retry", attention.Dismiss: "Dismiss",
 }
 
+// actionVariant is each button's look, matching the chat approval buttons: approve primary, reject danger.
+var actionVariant = map[attention.Action]string{attention.Approve: "primary", attention.Reject: "danger"}
+
 type inboxItem struct {
 	ID      string
 	Ticket  string
@@ -175,9 +178,7 @@ func (s *server) inbox(w http.ResponseWriter, r *http.Request) {
 		}
 		for _, a := range it.Actions {
 			b := ui.Button{Label: actionLabel[a], Type: "submit", Name: "action", Value: string(a)}
-			if a == attention.Approve {
-				b.Variant = "primary"
-			}
+			b.Variant = actionVariant[a]
 			if !s.can(r.Context(), p, actionFor[a], repos[api.TicketID(it.Ticket)]) || !resolvable(s.ctl) {
 				b.Disabled = true
 			}

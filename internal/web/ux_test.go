@@ -1,12 +1,17 @@
 package web
 
 import (
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/KaaS-team/factory/internal/attention"
+	"github.com/KaaS-team/factory/internal/notify"
 )
 
 // Every attention kind has an inbox title, a board badge and an urgency, so a new kind cannot land
@@ -155,6 +160,56 @@ func TestInboxChatParity(t *testing.T) {
 		}
 		if cli := "factory attention resolve " + it.ID + " " + strings.Join(acts, "|"); !strings.Contains(li, cli) {
 			t.Errorf("%s lacks %q", it.ID, cli)
+		}
+	}
+}
+
+// slackButtons posts a real approval message through notify.Slack and returns its buttons as
+// text to style, the way a person sees them in chat.
+func slackButtons(t *testing.T) map[string]string {
+	t.Helper()
+	var got []byte
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { got, _ = io.ReadAll(r.Body) }))
+	defer srv.Close()
+	m := notify.Message{Kind: "merge_approval", Title: "Merge to approve", Approval: &notify.Approval{Item: "a1", Repo: "acme/api", PR: 7, SHA: "abc"}}
+	if err := (notify.Slack{WebhookURL: srv.URL, TokenKey: []byte("k")}).Notify(t.Context(), m); err != nil {
+		t.Fatal(err)
+	}
+	var msg struct {
+		Blocks []struct {
+			Elements []struct {
+				Style string `json:"style"`
+				Text  struct {
+					Text string `json:"text"`
+				} `json:"text"`
+			} `json:"elements"`
+		} `json:"blocks"`
+	}
+	if err := json.Unmarshal(got, &msg); err != nil {
+		t.Fatal(err)
+	}
+	out := map[string]string{}
+	for _, b := range msg.Blocks {
+		for _, e := range b.Elements {
+			out[e.Text.Text] = e.Style
+		}
+	}
+	return out
+}
+
+// An approval reads the same in chat and on the web: the same two buttons, same words, same look.
+func TestApprovalButtonsMatchChat(t *testing.T) {
+	chat := slackButtons(t)
+	if len(chat) != 2 {
+		t.Fatalf("chat buttons %v, want Approve and Reject", chat)
+	}
+	for _, a := range []attention.Action{attention.Approve, attention.Reject} {
+		style, ok := chat[actionLabel[a]]
+		if !ok {
+			t.Errorf("the web says %q; chat has %v", actionLabel[a], chat)
+		}
+		if style != actionVariant[a] {
+			t.Errorf("%s: chat style %q, web variant %q", a, style, actionVariant[a])
 		}
 	}
 }
