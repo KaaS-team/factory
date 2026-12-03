@@ -20,8 +20,8 @@ import (
 
 const samlCookie = "factory_saml"
 
-// SAMLConfig names the IdP the SP trusts and where this SP lives. OnSession receives each
-// successful sign-in. EmailAttribute and GroupsAttribute default to "email" and "groups"; when the
+// SAMLConfig names the IdP the SP trusts and where this SP lives. A successful sign-in ends as in
+// OIDCConfig: Admit, then the Sessions cookie, then OnSession or a redirect to Landing. EmailAttribute and GroupsAttribute default to "email" and "groups"; when the
 // assertion has no email attribute, a NameID that looks like an email address is used.
 type SAMLConfig struct {
 	IDPMetadata     *saml.EntityDescriptor
@@ -30,6 +30,9 @@ type SAMLConfig struct {
 	EmailAttribute  string
 	GroupsAttribute string
 	OnSession       func(http.ResponseWriter, *http.Request, Session)
+	Sessions        *Sessions
+	Admit           func(Session) error
+	Landing         string
 	// Clock replaces the wall clock for validity checks; nil means the real time.
 	Clock *dsig.Clock
 }
@@ -47,8 +50,8 @@ func NewSAML(cfg SAMLConfig) (*SAML, error) {
 	if cfg.IDPMetadata == nil || cfg.EntityID == "" || cfg.ACSURL == "" {
 		return nil, errors.New("sso: IdP metadata, entity id and ACS url are required")
 	}
-	if cfg.OnSession == nil {
-		return nil, errors.New("sso: OnSession is required")
+	if cfg.OnSession == nil && cfg.Sessions == nil {
+		return nil, errors.New("sso: OnSession or Sessions is required")
 	}
 	acs, err := url.Parse(cfg.ACSURL)
 	if err != nil || acs.Scheme == "" || acs.Host == "" {
@@ -111,7 +114,7 @@ func (s *SAML) Login(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, to.String(), http.StatusFound)
 }
 
-// ACS verifies the posted response and hands the session to OnSession. A missing cookie or a
+// ACS verifies the posted response and ends the sign-in (see SAMLConfig). A missing cookie or a
 // relay state that does not match is a 400; anything wrong with the assertion is a 401.
 func (s *SAML) ACS(w http.ResponseWriter, r *http.Request) {
 	c, err := r.Cookie(samlCookie)
@@ -134,7 +137,7 @@ func (s *SAML) ACS(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusUnauthorized)
 		return
 	}
-	s.cfg.OnSession(w, r, sess)
+	finish(w, r, sess, s.cfg.Sessions, s.cfg.Admit, s.cfg.OnSession, s.cfg.Landing)
 }
 
 func (s *SAML) session(a *saml.Assertion) (Session, error) {

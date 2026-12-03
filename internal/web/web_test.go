@@ -541,6 +541,59 @@ func TestSignIn(t *testing.T) {
 	}
 }
 
+// ssoIdentity answers the SSO session kind only, as the enterprise session identity does.
+type ssoIdentity struct{ fakeIdentity }
+
+func (f ssoIdentity) Authenticate(_ context.Context, c contract.Credential) (contract.Principal, error) {
+	p, ok := f.fakeIdentity["sess-"+c.Value]
+	if !ok || c.Kind != contract.CredOIDCIDToken {
+		return contract.Principal{}, contract.ErrUnauthenticated
+	}
+	return p, nil
+}
+
+// TestSSOSessionCookie: with SSO on, the session cookie the sign-in set authenticates with the
+// SSO credential kind, /signin links the sign-in, and sign-out clears the cookie.
+func TestSSOSessionCookie(t *testing.T) {
+	id := ssoIdentity{fakeIdentity{"sess-ok": people["viewer"]}}
+	h := Handler(newFleet(t), Options{Identity: id, Authorizer: grantsAuthz{}, Org: "acme",
+		SSO: &SSO{Cookie: "factory_token", Kind: contract.CredOIDCIDToken, Login: "/auth/oidc/login"}})
+	get := func(cookie string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest("GET", "/", nil)
+		if cookie != "" {
+			req.AddCookie(&http.Cookie{Name: "factory_token", Value: cookie})
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec
+	}
+	if rec := get("ok"); rec.Code != http.StatusOK {
+		t.Fatalf("SSO session: %d %s", rec.Code, rec.Header().Get("Location"))
+	}
+	for _, bad := range []string{"", "forged"} {
+		if rec := get(bad); rec.Code != http.StatusSeeOther || !strings.HasPrefix(rec.Header().Get("Location"), "/signin") {
+			t.Errorf("session %q: %d", bad, rec.Code)
+		}
+	}
+	if rec := call(t, h, "GET", "/signin", "", nil); !strings.Contains(rec.Body.String(), `href="/auth/oidc/login"`) {
+		t.Errorf("/signin does not link the SSO sign-in")
+	}
+	req := httptest.NewRequest("POST", "/signout", strings.NewReader("csrf="+strings.Repeat("c", 32)))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.AddCookie(&http.Cookie{Name: csrfCookie, Value: strings.Repeat("c", 32)})
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if !strings.Contains(strings.Join(rec.Header().Values("Set-Cookie"), "\n"), "factory_token=; Path=/; Max-Age=0") {
+		t.Errorf("sign out kept the SSO cookie: %v", rec.Header().Values("Set-Cookie"))
+	}
+	defer func() {
+		if recover() == nil {
+			t.Error("SSO without an Identity was accepted")
+		}
+	}()
+	Handler(newFleet(t), Options{SSO: &SSO{Cookie: "c", Kind: contract.CredOIDCIDToken, Login: "/x"}})
+}
+
 var inlineScript = regexp.MustCompile(`<script(?:\s[^>]*)?>[^<]|\sstyle=|\son[a-z]+=`)
 
 // Pages carry the CSP and no inline script, style or handler, so the CSP holds.
