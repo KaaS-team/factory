@@ -255,6 +255,6 @@ func TestNewOIDCValidates(t *testing.T) {
 		})
 	}
 	if _, err := sso.NewOIDC(context.Background(), sso.OIDCConfig{Issuer: "https://x", ClientID: "a", ClientSecret: "b", RedirectURL: redirect}); err == nil {
-		t.Fatal("OnSession is required")
+		t.Fatal("OnSession or Sessions is required")
 	}
 }

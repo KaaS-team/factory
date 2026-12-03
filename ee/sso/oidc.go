@@ -32,8 +32,10 @@ type Session struct {
 	Groups  []string
 }
 
-// OIDCConfig names the IdP and the client registered with it. OnSession receives each successful
-// sign-in and is responsible for starting the caller's own session. GroupsClaim defaults to "groups".
+// OIDCConfig names the IdP and the client registered with it. GroupsClaim defaults to "groups".
+// A successful sign-in goes to Admit, if set, which may refuse it; then Sessions, if set, writes
+// the session cookie; then OnSession runs, or without one the browser goes to Landing ("/" when
+// empty). Sessions or OnSession is required.
 type OIDCConfig struct {
 	Issuer       string
 	ClientID     string
@@ -41,6 +43,9 @@ type OIDCConfig struct {
 	RedirectURL  string
 	GroupsClaim  string
 	OnSession    func(http.ResponseWriter, *http.Request, Session)
+	Sessions     *Sessions
+	Admit        func(Session) error
+	Landing      string
 }
 
 // OIDC serves the two legs of the sign-in: Login redirects to the IdP and Callback finishes it.
@@ -56,8 +61,8 @@ func NewOIDC(ctx context.Context, cfg OIDCConfig) (*OIDC, error) {
 	if cfg.Issuer == "" || cfg.ClientID == "" || cfg.ClientSecret == "" || cfg.RedirectURL == "" {
 		return nil, errors.New("sso: issuer, client id, client secret and redirect url are required")
 	}
-	if cfg.OnSession == nil {
-		return nil, errors.New("sso: OnSession is required")
+	if cfg.OnSession == nil && cfg.Sessions == nil {
+		return nil, errors.New("sso: OnSession or Sessions is required")
 	}
 	if cfg.GroupsClaim == "" {
 		cfg.GroupsClaim = "groups"
@@ -103,7 +108,7 @@ func (o *OIDC) Login(w http.ResponseWriter, r *http.Request) {
 }
 
 // Callback exchanges the code, verifies the ID token against the nonce, and hands the session to
-// OnSession. A bad state is a 400; anything the IdP or the token gets wrong is a 401.
+// the sign-in's end (see OIDCConfig). A bad state is a 400; anything the IdP or the token gets wrong is a 401.
 func (o *OIDC) Callback(w http.ResponseWriter, r *http.Request) {
 	c, err := r.Cookie(flowCookie)
 	parts := []string{}
@@ -120,7 +125,7 @@ func (o *OIDC) Callback(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusUnauthorized)
 		return
 	}
-	o.cfg.OnSession(w, r, s)
+	finish(w, r, s, o.cfg.Sessions, o.cfg.Admit, o.cfg.OnSession, o.cfg.Landing)
 }
 
 func (o *OIDC) finish(r *http.Request, nonce, verifier string) (Session, error) {
