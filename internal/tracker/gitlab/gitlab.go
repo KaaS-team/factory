@@ -30,23 +30,9 @@ type Config struct {
 	Project    string               // "group/project" path or numeric project id
 	TokenEnv   string               // name of the env var holding the access token, never the token
 	ReadyLabel string               // label that marks an issue ready, default factory:ready
-	Phases     map[api.Phase]string // phase to label; "" means no factory label. Default: DefaultPhases
+	Phases     map[api.Phase]string // phase to label; "" means no factory label. Default: github.PhaseLabels()
 	Getenv     func(string) string  // default os.Getenv
 	Client     *vendorkit.Client    // timeout and retry policy, default zero value
-}
-
-// DefaultPhases is the GitHub tracker's label for each phase, so a board reads the same on both.
-var DefaultPhases = map[api.Phase]string{
-	api.PhaseReady:      github.LabelReady,
-	api.PhaseClaimed:    github.LabelBuilding,
-	api.PhaseRunning:    github.LabelBuilding,
-	api.PhaseStalled:    github.LabelBuilding,
-	api.PhaseRetryQueue: github.LabelBuilding,
-	api.PhaseDone:       github.LabelInReview,
-	api.PhaseQueued:     github.LabelInReview,
-	api.PhaseMerged:     "",
-	api.PhaseNeedsHuman: github.LabelNeedsHuman,
-	api.PhaseCanceled:   "",
 }
 
 var (
@@ -77,7 +63,7 @@ func New(cfg Config) (*Tracker, error) {
 		cfg.ReadyLabel = github.LabelReady
 	}
 	if cfg.Phases == nil {
-		cfg.Phases = DefaultPhases
+		cfg.Phases = github.PhaseLabels()
 	}
 	if cfg.Getenv == nil {
 		cfg.Getenv = os.Getenv

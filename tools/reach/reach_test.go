@@ -16,13 +16,14 @@ const module = "github.com/KaaS-team/factory/"
 
 // testOnly packages hold tests or test fakes. No command imports them by design.
 var testOnly = map[string]string{
-	"internal/api/porttest":      "fake ports used by cmd/factory tests",
-	"internal/conformance":       "Symphony spec matrix, tests only",
-	"internal/e2e":               "whole-loop test, tests only",
-	"internal/e2e/enterprise":    "enterprise end-to-end test, tests only",
-	"internal/provenance":        "checks THIRD_PARTY_NOTICES.md in a test",
-	"internal/store/conformance": "suite that internal/store/crypt tests run",
-	"internal/template":          "skills test only, no non-test code",
+	"internal/api/porttest":        "fake ports used by cmd/factory tests",
+	"internal/conformance":         "Symphony spec matrix, tests only",
+	"internal/e2e":                 "whole-loop test, tests only",
+	"internal/e2e/enterprise":      "enterprise end-to-end test, tests only",
+	"internal/provenance":          "checks THIRD_PARTY_NOTICES.md in a test",
+	"internal/store/conformance":   "suite that internal/store/crypt tests run",
+	"internal/template":            "skills test only, no non-test code",
+	"internal/tracker/trackertest": "conformance suite every tracker adapter's tests run",
 }
 
 // pendingWiring packages are finished but no command calls them yet. Each needs a wiring ticket.

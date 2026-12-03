@@ -35,23 +35,9 @@ type Config struct {
 	TokenEnv     string               // name of the env var holding the personal access token, never the token
 	ReadyTag     string               // tag that marks a work item ready, default factory:ready
 	ClosedStates []string             // states never listed, default Closed, Done, Removed
-	Phases       map[api.Phase]string // phase to tag; "" means no factory tag. Default: DefaultPhases
+	Phases       map[api.Phase]string // phase to tag; "" means no factory tag. Default: github.PhaseLabels()
 	Getenv       func(string) string  // default os.Getenv
 	Client       *vendorkit.Client    // timeout and retry policy, default zero value
-}
-
-// DefaultPhases is the GitHub tracker's label for each phase, so a board reads the same everywhere.
-var DefaultPhases = map[api.Phase]string{
-	api.PhaseReady:      github.LabelReady,
-	api.PhaseClaimed:    github.LabelBuilding,
-	api.PhaseRunning:    github.LabelBuilding,
-	api.PhaseStalled:    github.LabelBuilding,
-	api.PhaseRetryQueue: github.LabelBuilding,
-	api.PhaseDone:       github.LabelInReview,
-	api.PhaseQueued:     github.LabelInReview,
-	api.PhaseMerged:     "",
-	api.PhaseNeedsHuman: github.LabelNeedsHuman,
-	api.PhaseCanceled:   "",
 }
 
 var (
@@ -89,7 +75,7 @@ func New(cfg Config) (*Tracker, error) {
 		cfg.ClosedStates = []string{"Closed", "Done", "Removed"}
 	}
 	if cfg.Phases == nil {
-		cfg.Phases = DefaultPhases
+		cfg.Phases = github.PhaseLabels()
 	}
 	if cfg.Getenv == nil {
 		cfg.Getenv = os.Getenv
