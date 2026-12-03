@@ -31,7 +31,15 @@ func runCmd() *cobra.Command {
 					return err
 				}
 			}
-			c, err := control(fs)
+			l, err := loadConfig(fs)
+			if err != nil {
+				return err
+			}
+			c, err := newControl(l.Config)
+			if err != nil {
+				return err
+			}
+			nt, err := newNotifier(l.Config, cmd.ErrOrStderr(), os.Getenv)
 			if err != nil {
 				return err
 			}
@@ -59,6 +67,9 @@ func runCmd() *cobra.Command {
 				case e, ok := <-ev:
 					if !ok {
 						return nil
+					}
+					if nt != nil {
+						nt.event(ctx, e)
 					}
 					if headless {
 						if err := enc.Encode(e); err != nil {

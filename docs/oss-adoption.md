@@ -7,10 +7,10 @@ pinned; AGPL, CC-BY-SA and unlicensed repos are ideas only.
 
 | Upstream | Licence | Head | Mode | What we take |
 |---|---|---|---|---|
-| owainlewis/machinist | MIT | 4d7d776 | copy (Go) | runner process-group kill, usage parsing, githubauth, triggers, updater, merge-policy reasons |
+| owainlewis/machinist | MIT | 4d7d776 | idea; copy (skill) | runner process-group kill, usage parsing, githubauth, triggers, updater, merge-policy reasons as ideas; `template/.claude/skills/factory-operator/SKILL.md` is copied |
 | owainlewis/neo | MIT | f2bc8d1 | idea | TUI plan and worker panes |
 | mitkox/esf | MIT | e5567fb | idea | per-run patch and evidence record |
-| github/gh-aw | MIT | 1b7036a | idea | markdown workflows with YAML frontmatter; safe outputs |
+| github/gh-aw | MIT | 1b7036a | copy (Go) | markdown workflows with YAML frontmatter (idea); output sanitizing in `internal/tracker/sanitize` (`publish.go`, `publish_tags.go`, `publish_regions.go`, `url.go`) |
 | makifbaysal/tasktrooper | Apache-2.0 | 96d8af7 | idea | agent CLI adapters as data |
 | Agent-Field/SWE-AF | Apache-2.0 | 2587bc2 | idea | adaptive ticket DAG, replan on failure |
 | runkora/kora | Apache-2.0 | f43dc3d | idea (ee/) | policy check before action, per-agent identity |
@@ -22,4 +22,4 @@ pinned; AGPL, CC-BY-SA and unlicensed repos are ideas only.
 | rudderlabs/devbox | MIT | 60cd61c | idea | Linear/Jira intake, PR-comment fix loop |
 | open-inspect/background-agents | MIT | 8e994a2 | idea | Slack/webhook entry, PR attribution |
 | os-factory/har | Apache-2.0 | 34c2a60 | idea | MCP tool shape |
-| OpenAI Symphony spec | spec | `playbooks/research/symphony-spec.md` | contract | reconcile states, tick order, backoff, token accounting, conformance list |
+| OpenAI Symphony spec | spec | none | contract | reconcile states, tick order, backoff, token accounting, conformance list |
