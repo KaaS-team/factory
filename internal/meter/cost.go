@@ -1,9 +1,6 @@
 package meter
 
 import (
-	"regexp"
-	"strconv"
-	"strings"
 	"time"
 )
 
@@ -15,8 +12,6 @@ type PR struct {
 	Number     int
 	MergedAt   time.Time
 	RevertedAt time.Time
-	Title      string // used by DetectReverts only
-	SHA        string // merge commit, used by DetectReverts only
 }
 
 // CostSummary is the cost per surviving merged PR: all recorded spend divided by the merged PRs
@@ -53,48 +48,4 @@ func CostPerSurvivingPR(rows []Spend, prs []PR, churn time.Duration) CostSummary
 		s.RevertRate = float64(s.Merged-s.Surviving) / float64(s.Merged)
 	}
 	return s
-}
-
-// Change is a later merged PR or a commit that may revert an earlier PR.
-type Change struct {
-	At      time.Time
-	Title   string // a PR title, empty for a commit
-	Message string // a commit message, empty for a PR
-}
-
-var revertsCommit = regexp.MustCompile(`(?m)^This reverts commit ([0-9a-fA-F]{7,40})`)
-
-// DetectReverts returns prs with RevertedAt set from the earliest later change that reverts each.
-// A change reverts PR n when its title starts with `Revert "` and names #n, or when its message
-// says `This reverts commit <sha>` for the PR's merge commit (a prefix of seven or more digits).
-func DetectReverts(prs []PR, changes []Change) []PR {
-	out := make([]PR, len(prs))
-	copy(out, prs)
-	for i, p := range out {
-		for _, c := range changes {
-			if !c.At.After(p.MergedAt) || !reverts(p, c) {
-				continue
-			}
-			if p.RevertedAt.IsZero() || c.At.Before(p.RevertedAt) {
-				out[i].RevertedAt = c.At
-			}
-		}
-	}
-	return out
-}
-
-func reverts(p PR, c Change) bool {
-	if strings.HasPrefix(c.Title, `Revert "`) && p.Number > 0 &&
-		regexp.MustCompile(`#`+strconv.Itoa(p.Number)+`\b`).MatchString(c.Title) {
-		return true
-	}
-	if p.SHA == "" {
-		return false
-	}
-	for _, m := range revertsCommit.FindAllStringSubmatch(c.Message, -1) {
-		if strings.HasPrefix(strings.ToLower(p.SHA), strings.ToLower(m[1])) {
-			return true
-		}
-	}
-	return false
 }

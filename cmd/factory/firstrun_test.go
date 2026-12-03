@@ -86,3 +86,37 @@ func TestFirstRunFixNeedsAKnownDispatcher(t *testing.T) {
 		t.Fatalf("got %v", err)
 	}
 }
+
+// TestFirstRunFixUsesLocalByDefault: with no dispatcher in any layer, --fix runs the local
+// dispatcher, which needs no routines token.
+func TestFirstRunFixUsesLocalByDefault(t *testing.T) {
+	d, opened := firstRunFixture(t)
+	if err := os.Unsetenv("FACTORY_DISPATCHER"); err != nil { // firstRunFixture's t.Setenv restores it
+		t.Fatal(err)
+	}
+	t.Setenv(envRoutinesToken, "")
+	saved := dispatchers["local"]
+	dispatchers["local"] = dispatchers["fake"]
+	t.Cleanup(func() { dispatchers["local"] = saved })
+	out, _, err := runCLI(t, "first-run", "--fix")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(d.Sessions) != 1 || opened.Load() != 1 {
+		t.Fatalf("sessions=%d prs=%d\n%s", len(d.Sessions), opened.Load(), out)
+	}
+}
+
+// TestFirstRunFixDryRunBuildsNoDispatcher: --fix --dry-run prints the plan without building the
+// dispatcher, so it needs no token and spends nothing.
+func TestFirstRunFixDryRunBuildsNoDispatcher(t *testing.T) {
+	_, opened := firstRunFixture(t)
+	t.Setenv("FACTORY_DISPATCHER", "nope")
+	out, _, err := runCLI(t, "first-run", "--fix", "--dry-run")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "Would dispatch one build for") || opened.Load() != 0 {
+		t.Fatalf("prs=%d\n%s", opened.Load(), out)
+	}
+}

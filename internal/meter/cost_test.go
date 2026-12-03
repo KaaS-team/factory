@@ -34,36 +34,3 @@ func TestCostPerSurvivingPR(t *testing.T) {
 		}
 	}
 }
-
-func TestDetectReverts(t *testing.T) {
-	prs := []PR{
-		{Number: 12, MergedAt: days(0), SHA: "abcdef1234567890"},
-		{Number: 120, MergedAt: days(0), SHA: "1111111222"},
-		{Number: 5, MergedAt: days(0), SHA: "deadbeefcafe0000"},
-		{Number: 6, MergedAt: days(5)},
-	}
-	changes := []Change{
-		{At: days(2), Title: `Revert "Add thing (#12)"`},
-		{At: days(1), Title: `Revert "Other (#120)"`}, // names 120, not 12
-		{At: days(4), Message: "Revert x\n\nThis reverts commit deadbeefcafe."},
-		{At: days(3), Title: `Revert "Late (#6)"`},        // before PR 6 merged? no: 6 merged day 5
-		{At: days(1), Title: `Add thing again (#12)`},     // not a revert title
-		{At: days(1), Message: "This reverts commit abc"}, // too short a sha
-	}
-	got := DetectReverts(prs, changes)
-	if !got[0].RevertedAt.Equal(days(2)) {
-		t.Errorf("#12 reverted at %v", got[0].RevertedAt)
-	}
-	if !got[1].RevertedAt.Equal(days(1)) {
-		t.Errorf("#120 reverted at %v", got[1].RevertedAt)
-	}
-	if !got[2].RevertedAt.Equal(days(4)) {
-		t.Errorf("sha revert = %v", got[2].RevertedAt)
-	}
-	if !got[3].RevertedAt.IsZero() {
-		t.Errorf("revert before merge counted: %v", got[3].RevertedAt)
-	}
-	if !prs[0].RevertedAt.IsZero() {
-		t.Error("input mutated")
-	}
-}
