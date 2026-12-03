@@ -22,22 +22,21 @@ import (
 
 // preset is the set of config values one tier writes. Zero fields are omitted from the file.
 type preset struct {
-	slots      int
-	dispatcher string
-	approval   string
-	batchSize  int
-	teamDay    float64
-	month      float64
-	noAutoPR   bool // regulated: write requester_cannot_approve and auto_merge explicitly
+	slots     int
+	approval  string
+	batchSize int
+	teamDay   float64
+	month     float64
+	noAutoPR  bool // regulated: write requester_cannot_approve and auto_merge explicitly
 }
 
 var presets = map[string]preset{
-	"solo":       {slots: 1, dispatcher: "local", approval: "always"},
-	"startup":    {slots: 3, dispatcher: "claude-cloud", approval: "on-risk:low"},
-	"scaleup":    {slots: 6, dispatcher: "claude-cloud", approval: "on-risk:low", batchSize: 4},
-	"enterprise": {slots: 6, dispatcher: "claude-cloud", approval: "always", teamDay: 250, month: 5000},
-	"regulated":  {slots: 3, dispatcher: "claude-cloud", approval: "always", noAutoPR: true},
-	"oss":        {slots: 2, dispatcher: "local", approval: "always"},
+	"solo":       {slots: 1, approval: "always"},
+	"startup":    {slots: 3, approval: "on-risk:low"},
+	"scaleup":    {slots: 6, approval: "on-risk:low", batchSize: 4},
+	"enterprise": {slots: 6, approval: "always", teamDay: 250, month: 5000},
+	"regulated":  {slots: 3, approval: "always", noAutoPR: true},
+	"oss":        {slots: 2, approval: "always"},
 }
 
 // Tiers lists the tier names in the order the form shows them.
@@ -51,10 +50,12 @@ func Trackers() []string { return []string{"github", "linear", "jira"} }
 // Dispatchers lists the dispatcher names a user may pick, in the order the form shows them.
 func Dispatchers() []string { return []string{"local", "claude-cloud", "fire"} }
 
-// Answers is what the wizard collects. Dispatcher and Repo may be empty: the tier's dispatcher
+// Answers is what the wizard collects. Dispatcher and Repo may be empty: config.DefaultDispatcher
 // and no repo key are used then.
 type Answers struct {
 	Tier, Tracker, Repo, Dispatcher string
+	// Shadow writes `shadow: true`, so the factory records what it would do and changes nothing.
+	Shadow bool
 }
 
 type file struct {
@@ -68,6 +69,7 @@ type file struct {
 	Budgets                *budgets `yaml:"budgets,omitempty"`
 	AutoMerge              *bool    `yaml:"auto_merge,omitempty"`
 	RequesterCannotApprove *bool    `yaml:"requester_cannot_approve,omitempty"`
+	Shadow                 bool     `yaml:"shadow,omitempty"`
 }
 
 type budgets struct {
@@ -86,13 +88,13 @@ func Render(a Answers) ([]byte, error) {
 	}
 	d := a.Dispatcher
 	if d == "" {
-		d = p.dispatcher
+		d = config.DefaultDispatcher
 	}
 	if !slices.Contains(Dispatchers(), d) {
 		return nil, fmt.Errorf("unknown dispatcher %q (one of %s)", d, strings.Join(Dispatchers(), ", "))
 	}
 	f := file{Repo: a.Repo, Tracker: a.Tracker, Approval: p.approval, Dispatcher: d, Slots: p.slots,
-		MergeMode: "queue", BatchSize: p.batchSize}
+		MergeMode: "queue", BatchSize: p.batchSize, Shadow: a.Shadow}
 	if p.teamDay > 0 || p.month > 0 {
 		f.Budgets = &budgets{TeamDay: p.teamDay, Month: p.month}
 	}
@@ -158,7 +160,7 @@ func Ask(in io.Reader, out io.Writer, accessible bool, a *Answers) error {
 		a.Tracker = Trackers()[0]
 	}
 	if a.Dispatcher == "" {
-		a.Dispatcher = presets[a.Tier].dispatcher
+		a.Dispatcher = config.DefaultDispatcher
 	}
 	return run(
 		huh.NewSelect[string]().Title("Tracker").Options(huh.NewOptions(Trackers()...)...).Value(&a.Tracker),
@@ -214,7 +216,7 @@ func NewCommand() *cobra.Command {
 	f.StringVar(&a.Tier, "tier", "", "tier preset: "+strings.Join(Tiers(), ", "))
 	f.StringVar(&a.Tracker, "tracker", "", "tracker: "+strings.Join(Trackers(), ", "))
 	f.StringVar(&a.Repo, "repo", "", "owner/name; default from the origin remote")
-	f.StringVar(&a.Dispatcher, "dispatcher", "", "dispatcher: "+strings.Join(Dispatchers(), ", ")+"; default from the tier")
+	f.StringVar(&a.Dispatcher, "dispatcher", "", "dispatcher: "+strings.Join(Dispatchers(), ", ")+"; default "+config.DefaultDispatcher)
 	f.StringVar(&dir, "dir", ".", "repo root to write into")
 	return c
 }

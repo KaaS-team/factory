@@ -1,5 +1,68 @@
 # Changelog
 
+## v9.1.0
+
+Enterprise and fleet features on the Go line: the admin console, self-hosted workers, intake, stacked PRs and the fleet dashboard.
+
+- Admin console (ee build, `internal/admin`): users and roles with SCIM users read-only, a policy editor that runs the `policy check` validation before it saves, budgets with usage bars, audit search and export, and worker pools with health. Admins only; every change is an audit event.
+- `factory worker`: self-hosted workers that connect outbound only, lease runs from a control plane with expiry and re-leasing, and drain on SIGTERM. A Dockerfile and a Helm chart in `deploy/helm/factory` run the plane and the worker pools.
+- E3 (ee build): a hash-chained audit log with `factory audit verify`, `search` and `forward` (file, Splunk HEC, webhook), and enforced budgets: a run whose team budget is spent is refused before it starts, and a running session is stopped at its cap.
+- Intake: Slack mentions, Sentry issue alerts and `POST /api/v1/tickets` create tickets, each recorded as `ticket.source`; Jira Data Center is supported.
+- Stacked PRs and program mode: `factory stack <epic>` opens an epic as a stack of PRs that retargets and rebases as lower ones change or merge, `factory program <epic>` runs a tech-lead session over worker tickets, and `factory resume <run>` continues either after a crash from `.factory/runs`.
+- Review drops findings that do not cite a diff line and quote it, learns rules from dismissed findings (`factory review-dismiss`, `.factory/review-rules.yml`), dedupes across rounds, cuts low-confidence findings and merges an optional second reviewer by citation.
+- `factory dashboard` serves the fleet app: a board of runs by state and wave, the attention inbox, and a run page with a live timeline and log that can retry, cancel and steer (with `--allow-actions`). Built on the KaaS ui partials; every route checks the ee Authorizer.
+- Run ledger (`.factory/ledger/runs.jsonl`, `spend.json`), the analytics API (`/api/v1/analytics/runs` and `/spend`, JSON and CSV) and an OTLP export of run counts, durations and cost.
+- Build prompts open with a goal checklist built from the issue's acceptance lines and six deviation checkpoints. Verify fails a build report that leaves a row unchecked, names no test or leaves a checkpoint unanswered, the manager loop steers the agent on the same check, and an issue with no acceptance lines is refused.
+- Per-task sandboxes on Kubernetes with environment snapshots and an egress policy proxy (`internal/dispatch/k8s`, `internal/egress`; not yet selected by a command).
+- ee contracts in `ee/contract` (Apache-2.0, no build tag) with language-neutral conformance cases, and `docs/contracts/run-ledger.v1.schema.json`. CLI commands and MCP tools register from one file each, and a test fails on a command with no MCP tool and no stated reason.
+- Brand: one configurable PR footer (`brand_footer`), a Shipped-with trailer on merge-queue and partial-work commits, and the kaas.team link under `--version`.
+- Hardening: the MCP policy tool needs the policy admin role and stays inside `.factory`; an OIDC MCP auth config without a read-only server is refused; review rules load from the base ref, never the PR head; the Helm chart's default public egress excludes private, link-local and cluster ranges.
+- Plan review and first-run report screens on the shared theme.
+- An enterprise end-to-end test boots the real serve handler against an in-process OIDC IdP and OTLP collector and covers login, SCIM role mapping and deprovision, audit export and a budget stop. e2e runs through the built `factory` binary.
+
+## v9.0.0
+
+The Go rewrite. The factory is one static `factory` binary; the TypeScript line is deleted and the
+tag `ts-final` holds it. v7 and v8 were never tagged.
+
+- Install: `install.sh` (checksum checked, no sudo), `brew install kaas-team/tap/factory` and
+  `go install`. goreleaser builds the archives, `checksums.txt` and the tap formula; the release
+  ships without the tap deploy key and a rerun pushes the formula. `factory --version` prints the
+  version, commit and date, and `factory upgrade` orders versions by semver and verifies a signed
+  `checksums.txt` when a key is set.
+- The loop: `internal/api` is the one contract between the core and the CLI, TUI, MCP server and
+  dashboard. Tickets resume at their workflow node after a restart, each stage step is
+  checkpointed in SQLite, and publish steps replay from the event log.
+- Trackers: GitHub, Linear and Jira adapters, with ticket text sanitized before it reaches a prompt
+  and comment text sanitized before it is posted.
+- Sessions: local worktrees with an allow-listed child environment, a jail with two-layer rlimits
+  and a shared process-group kill, an optional gVisor `runsc` backend, and a remote sandbox over
+  HTTP (`sandbox_runtime: remote`) that is always destroyed. A run on an untrusted author's PR runs
+  an allow-list of commands and restores guarded paths from the base branch. Sessions over their cap
+  autosubmit a partial PR.
+- Egress: the sandbox egress proxy package (`pkg/sandbox/egress`, not yet wired into a command)
+  refuses non-public addresses before any allow rule, and 6to4, Teredo, benchmarking, reserved and
+  IETF ranges.
+- Merge queue: a stale-diff precheck returns a failing PR to its agent, and non-fast-forward push
+  attempts are capped.
+- Spend: a ticket or team over its cap is refused before dispatch, pooled spend caps, and
+  `factory report` cost per surviving merged PR and `--budget`.
+- MCP: streamable HTTP at `/mcp` behind a bearer secret with Host and Origin guards, and the tools
+  `create_task`, `hand_off_task`, `queue_followup`, `list_events`, `list_repos`, `approve_plan` and
+  `explain_config`.
+- `factory serve` refuses a non-loopback listener without a password and accepts OIDC bearer
+  tokens when `FACTORY_OIDC_ISSUER` is set. `factory a2a` dedupes tickets on a request hash.
+- Audit log with OTLP export and `factory audit export`; trace files are written with mode 0600 and
+  recordings redact credentials.
+- New commands: `smoke`, `design`, `checkpoint`, `review` (check packs in `.factory/checks`),
+  `first-run --fix`, `packs install` from a signed catalogue, and `eval run --split` with a holdout
+  split by sample id hash.
+- Enterprise (ee build): SCIM, policy rules loaded only under a verified ed25519 signature and
+  combined deny-overrides, and per-run agent tokens with no scopes.
+- Repo checks in Go: the PR body, DCO and tests-only checks (`tools/prcheck`), the line and
+  deadcode ratchet, golden `--help` output per build tag, and a test that fails on any tracked file
+  naming the old repo.
+
 ## v6.3.0
 
 A stricter verify and review loop, a safer runner, and the groundwork for building on cloud agents.

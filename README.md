@@ -14,7 +14,7 @@ factory first-run --dry-run
 ```
 
 `doctor` checks your tools. `init` writes `factory.yaml` into your repo's `.factory` folder. `first-run --dry-run` audits the
-repository, lists the first fixes, and changes nothing.
+repository, lists the first fixes, and changes nothing. On a real repo, run `factory onboard` first: it writes a shadow-mode config and lists the gaps.
 
 ## The loop
 
@@ -69,10 +69,10 @@ factory retry <ticket>
 
 | Group | Commands |
 |---|---|
-| Set up | `doctor`, `smoke`, `init`, `first-run`, `config`, `packs`, `add`, `upgrade`, `version` |
-| Plan and run | `plan`, `run`, `dispatch`, `serve`, `eval`, `design`, `review`, `repomap`, `checkpoint`, `browsercheck` |
-| Watch and steer | `status`, `queue`, `logs`, `steer`, `cancel`, `retry`, `board`, `dashboard`, `report`, `shadow`, `audit` |
-| Connect | `mcp`, `a2a` |
+| Set up | `doctor`, `smoke`, `init`, `onboard`, `first-run`, `ready`, `config`, `packs`, `add`, `upgrade`, `version` |
+| Plan and run | `plan`, `plan-review`, `triage`, `run`, `stack`, `program`, `resume`, `dispatch`, `serve`, `worker`, `eval`, `design`, `review`, `review-dismiss`, `learn`, `repomap`, `checkpoint`, `browsercheck` |
+| Watch and steer | `status`, `queue`, `logs`, `steer`, `ask`, `manage`, `cancel`, `retry`, `board`, `dashboard`, `report`, `shadow`, `audit`, `attention`, `metrics` |
+| Connect | `mcp`, `a2a`, `intake` |
 
 The full flag list for every command is in [docs/cli-reference.md](docs/cli-reference.md). A test keeps
 it equal to the real command tree.
@@ -116,4 +116,4 @@ file, `FACTORY_*` variables, and flags. The org layer is a ceiling. Every key is
 
 ## Contributing and license
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) and [LICENSE](LICENSE).
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [LICENSE](LICENSE). Built by [KaaS](https://kaas.team). Security: [SECURITY.md](SECURITY.md).

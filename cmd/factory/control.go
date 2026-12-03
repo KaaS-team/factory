@@ -18,6 +18,7 @@ import (
 	"github.com/KaaS-team/factory/internal/config"
 	"github.com/KaaS-team/factory/internal/core"
 	"github.com/KaaS-team/factory/internal/dispatch/fire"
+	"github.com/KaaS-team/factory/internal/dispatch/k8s"
 	"github.com/KaaS-team/factory/internal/dispatch/local"
 	"github.com/KaaS-team/factory/internal/dispatch/routines"
 	"github.com/KaaS-team/factory/internal/dispatch/shadow"
@@ -30,6 +31,7 @@ import (
 	"github.com/KaaS-team/factory/internal/meter/price"
 	"github.com/KaaS-team/factory/internal/observe"
 	"github.com/KaaS-team/factory/internal/observe/ghsource"
+	"github.com/KaaS-team/factory/internal/policygate"
 	"github.com/KaaS-team/factory/internal/reconcile"
 	"github.com/KaaS-team/factory/internal/reconcile/eventlog"
 	"github.com/KaaS-team/factory/internal/store"
@@ -109,6 +111,7 @@ var dispatchers = map[string]func(context.Context, config.Config) (api.Dispatche
 		if tok == "" {
 			return nil, fmt.Errorf("dispatcher claude-cloud: env var %s is not set", envRoutinesToken)
 		}
+		fmt.Fprintln(os.Stderr, config.DispatcherNote(c.Dispatcher))
 		return routines.New(routines.Config{BaseURL: routinesURL(), Token: tok, MaxConcurrent: c.Slots})
 	},
 	"fire": func(_ context.Context, c config.Config) (api.Dispatcher, error) {
@@ -143,6 +146,19 @@ var dispatchers = map[string]func(context.Context, config.Config) (api.Dispatche
 		}
 		return local.New(ctx, cfg)
 	},
+	"k8s": func(ctx context.Context, c config.Config) (api.Dispatcher, error) {
+		cfg, err := k8s.FromEnv(os.Getenv, os.ReadFile)
+		if err != nil {
+			return nil, err
+		}
+		repo, err := os.Getwd()
+		if err != nil {
+			return nil, err
+		}
+		cfg.Source = local.GitWorktrees{Repo: repo, Root: filepath.Join(repo, ".factory", "worktrees")}.Add
+		cfg.MaxConcurrent = c.Slots
+		return k8s.New(ctx, cfg)
+	},
 }
 
 // checkRuntime accepts the sandbox runtimes: "" or "local" for the local jail and "remote" for the service that
@@ -164,6 +180,7 @@ func canJail(c sandbox.Capabilities) bool { return c.Landlock || c.SandboxExec }
 // gitHubConn is what the GitHub tracker, observer source and merge queue share: one repo, one token.
 type gitHubConn struct {
 	owner, repo, baseURL string
+	footer               string
 	http                 *http.Client
 }
 
@@ -176,7 +193,7 @@ func newGitHubConn(c config.Config) (gitHubConn, error) {
 	if err != nil {
 		return gitHubConn{}, err
 	}
-	return gitHubConn{owner: owner, repo: repo, baseURL: os.Getenv(envGitHubURL),
+	return gitHubConn{owner: owner, repo: repo, footer: c.BrandFooter, baseURL: os.Getenv(envGitHubURL),
 		http: &http.Client{Timeout: 30 * time.Second, Transport: auth}}, nil
 }
 
@@ -211,7 +228,7 @@ func gitHubAuth(c config.Config) (http.RoundTripper, error) {
 }
 
 func (g gitHubConn) tracker() (*github.Tracker, error) {
-	return github.New(github.Config{Owner: g.owner, Repo: g.repo, BaseURL: g.baseURL, HTTPClient: g.http})
+	return github.New(github.Config{Owner: g.owner, Repo: g.repo, BaseURL: g.baseURL, HTTPClient: g.http, Footer: g.footer})
 }
 
 func (g gitHubConn) client() (*gogithub.Client, error) {
@@ -414,7 +431,7 @@ func buildDispatcher(ctx context.Context, c config.Config) (api.Dispatcher, erro
 		return nil, err
 	}
 	configureBudget()
-	return spend.Wrap(d), nil
+	return policygate.Wrap(spend.Wrap(d)), nil
 }
 
 func buildDeps(c config.Config) (core.Deps, error) {

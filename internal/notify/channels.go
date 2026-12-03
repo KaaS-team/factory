@@ -17,7 +17,7 @@ import (
 )
 
 // Slack posts to an incoming webhook. An approval message carries Approve and Reject buttons whose
-// value is the approval's signed token; internal/intake.Slack reads the click.
+// value is the approval's signed token; internal/intake.SlackActions reads the click.
 type Slack struct {
 	WebhookURL string
 	TokenKey   []byte // signs approval tokens; required for an approval message

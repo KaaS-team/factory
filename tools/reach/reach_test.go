@@ -16,23 +16,22 @@ const module = "github.com/KaaS-team/factory/"
 
 // testOnly packages hold tests or test fakes. No command imports them by design.
 var testOnly = map[string]string{
-	"internal/api/porttest":               "fake ports used by cmd/factory tests",
-	"internal/conformance":                "Symphony spec matrix, tests only",
-	"internal/dispatch/broker/brokertest": "fake for the broker tests",
-	"internal/e2e":                        "whole-loop test, tests only",
-	"internal/provenance":                 "checks THIRD_PARTY_NOTICES.md in a test",
-	"internal/store/conformance":          "suite that internal/store/crypt tests run",
-	"internal/template":                   "skills test only, no non-test code",
+	"internal/api/porttest":      "fake ports used by cmd/factory tests",
+	"internal/conformance":       "Symphony spec matrix, tests only",
+	"internal/e2e":               "whole-loop test, tests only",
+	"internal/e2e/enterprise":    "enterprise end-to-end test, tests only",
+	"internal/provenance":        "checks THIRD_PARTY_NOTICES.md in a test",
+	"internal/store/conformance": "suite that internal/store/crypt tests run",
+	"internal/template":          "skills test only, no non-test code",
 }
 
 // pendingWiring packages are finished but no command calls them yet. Each needs a wiring ticket.
 // Wire one, then delete its line: the test fails if a listed package is reached.
 var pendingWiring = map[string]string{
-	"internal/dispatch/broker":  "per-action credential broker: wire into the sandbox session start",
+	"internal/api/analytics":    "analytics routes: mount in `factory serve` once an ee Identity and Authorizer are configured (F12 follow-up)",
+	"internal/egress":           "policy-driven CONNECT proxy (F4): the F3 worker starts it beside the runner",
 	"internal/eval/judgecache":  "judge verdict cache: wire into `factory eval`",
 	"internal/eval/replay":      "recorded eval replay: wire into `factory eval`",
-	"internal/intake":           "Slack approval buttons: serve from `factory serve` with the notify config",
-	"internal/notify":           "chat, email, webhook and paging alerts: wire into `factory run` and config",
 	"internal/gate/lintdelta":   "lint-delta edit gate: wire into the build gate",
 	"internal/graph/scanedit":   "scan and edit workflow: wire into `factory workflow`",
 	"internal/observe/sampling": "trace sampling and OTLP usage mapping: wire into the observer",

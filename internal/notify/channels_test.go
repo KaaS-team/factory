@@ -40,7 +40,7 @@ var alert = Message{Kind: KindStalled, Severity: Warning, Ticket: "42", Title: "
 func TestSlackPostsTextAndApprovalButtons(t *testing.T) {
 	srv, c := fixture(t, 200)
 	key := []byte("k")
-	a := &Approval{Repo: "o/r", PR: 7, SHA: "abc123"}
+	a := &Approval{Item: "a1", Repo: "o/r", PR: 7, SHA: "abc123"}
 	if err := (Slack{WebhookURL: srv.URL + "/hook", TokenKey: key}).Notify(context.Background(), Message{Kind: KindApproval, Title: "Merge o/r#7?", Approval: a}); err != nil {
 		t.Fatal(err)
 	}

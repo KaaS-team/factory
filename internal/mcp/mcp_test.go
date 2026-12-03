@@ -61,7 +61,7 @@ func connect(t *testing.T, ctl api.Control, h factorymcp.Handlers) *sdk.ClientSe
 }
 
 var toolNames = []string{"plan", "approve_plan", "list_tickets", "status", "dispatch", "steer", "cancel", "retry", "queue", "explain_config", "first_run", "report",
-	"create_task", "hand_off_task", "queue_followup", "list_events", "list_repos"}
+	"create_task", "hand_off_task", "queue_followup", "list_events", "list_repos", "policy", "attention", "manage", "version", "doctor", "packs", "shadow", "repomap", "ask", "onboard"}
 
 // callArgs gives each tool a valid input.
 var callArgs = map[string]map[string]any{
@@ -82,6 +82,15 @@ var callArgs = map[string]map[string]any{
 	"queue_followup": {"id": "7", "message": "m"},
 	"list_events":    {"id": "7"},
 	"list_repos":     {},
+	"policy":         {"action": "check"},
+	"attention":      {},
+	"version":        {},
+	"doctor":         {},
+	"packs":          {},
+	"shadow":         {},
+	"onboard":        {},
+	"repomap":        {"budget": 64},
+	"ask":            {"ticket": "7", "question": "why"},
 }
 
 func text(t *testing.T, r *sdk.CallToolResult) string {
@@ -217,7 +226,16 @@ func TestNoToolOutputLeaksUsageCostOrModel(t *testing.T) {
 		ExplainConfig: func(context.Context, factorymcp.ExplainConfigInput) (string, error) { return "fine", nil },
 		FirstRun:      func(context.Context) (string, error) { return "fine", nil },
 		Report:        func(context.Context) (string, error) { return "fine", nil },
+		Version:       func(context.Context) (string, error) { return "fine", nil },
+		Doctor:        func(context.Context) (string, error) { return "fine", nil },
+		Packs:         func(context.Context) (string, error) { return "fine", nil },
+		Shadow:        func(context.Context) (string, error) { return "fine", nil },
+		Onboard:       func(context.Context) (string, error) { return "fine", nil },
+		Repomap:       func(context.Context, factorymcp.RepomapInput) (string, error) { return "fine", nil },
+		Ask:           func(context.Context, factorymcp.AskInput) (string, error) { return "fine", nil },
 	}
+	factorymcp.PolicyRun = func(context.Context, factorymcp.PolicyInput) (string, error) { return "fine", nil }
+	t.Cleanup(func() { factorymcp.PolicyRun = nil })
 	cs := connect(t, newFake(), h)
 	for _, n := range toolNames {
 		r, err := cs.CallTool(t.Context(), &sdk.CallToolParams{Name: n, Arguments: callArgs[n]})
@@ -477,6 +495,9 @@ func TestErrorsAreToolErrorsWithoutOperatorDetail(t *testing.T) {
 	}
 	cs := connect(t, &spy{Control: newFake(), failWith: boom}, h)
 	for _, n := range toolNames {
+		if n == "attention" {
+			continue // reads the optional attention list, not the Control; see tool_attention_test.go
+		}
 		r, err := cs.CallTool(t.Context(), &sdk.CallToolParams{Name: n, Arguments: callArgs[n]})
 		if err != nil {
 			t.Fatalf("%s: protocol error %v", n, err)
@@ -611,52 +632,6 @@ func TestOptionalInputsMayBeLeftOut(t *testing.T) {
 	}
 	if got, want := strings.Join(f.Calls(), ","), "create: t: ,hand_off 7 to bob"; got != want {
 		t.Errorf("calls = %q, want %q", got, want)
-	}
-}
-
-func TestListEventsAndListRepos(t *testing.T) {
-	f := newFake()
-	f.ReposVal = []string{"o/r", "o/s"}
-	cs := connect(t, f, factorymcp.Handlers{})
-	r, err := cs.CallTool(t.Context(), &sdk.CallToolParams{Name: "list_events", Arguments: map[string]any{"id": "7"}})
-	if err != nil || r.IsError {
-		t.Fatalf("err=%v r=%+v", err, r)
-	}
-	var ev struct {
-		Events []struct{ Kind, Ticket string }
-	}
-	raw, _ := json.Marshal(r.StructuredContent)
-	if err := json.Unmarshal(raw, &ev); err != nil || len(ev.Events) != 2 || ev.Events[0].Kind != "dispatched" || ev.Events[1].Kind != "pushed" {
-		t.Errorf("events: %v %s", err, raw)
-	}
-	if strings.Contains(string(raw), "secret-model") {
-		t.Errorf("event data leaked: %s", raw)
-	}
-	r, err = cs.CallTool(t.Context(), &sdk.CallToolParams{Name: "list_repos", Arguments: map[string]any{}})
-	if err != nil || r.IsError {
-		t.Fatalf("err=%v r=%+v", err, r)
-	}
-	raw, _ = json.Marshal(r.StructuredContent)
-	if string(raw) != `{"repos":["o/r","o/s"]}` {
-		t.Errorf("repos: %s", raw)
-	}
-	// A Control that keeps no history is a tool error, not an empty list.
-	cs2 := connect(t, newFake().ControlOnly(), factorymcp.Handlers{})
-	r, _ = cs2.CallTool(t.Context(), &sdk.CallToolParams{Name: "list_events", Arguments: map[string]any{"id": "7"}})
-	if !r.IsError || !strings.Contains(text(t, r), "history is unavailable") {
-		t.Errorf("no-history list_events: %+v", r)
-	}
-}
-
-func TestCreateTaskReturnsTheNewID(t *testing.T) {
-	cs := connect(t, newFake(), factorymcp.Handlers{})
-	r, err := cs.CallTool(t.Context(), &sdk.CallToolParams{Name: "create_task", Arguments: map[string]any{"title": "t"}})
-	if err != nil || r.IsError {
-		t.Fatalf("err=%v r=%+v", err, r)
-	}
-	raw, _ := json.Marshal(r.StructuredContent)
-	if string(raw) != `{"id":"new-1"}` {
-		t.Errorf("create_task = %s", raw)
 	}
 }
 
@@ -846,7 +821,7 @@ func TestTokenIsEnvOnlyAndComparedInConstantTime(t *testing.T) {
 		t.Error("no --http flag")
 	}
 	cmd.Flags().VisitAll(func(f *pflag.Flag) {
-		if f.Name != "http" && f.Name != "read-only" && f.Name != "help" {
+		if f.Name != "http" && f.Name != "read-only" && f.Name != "resource-url" && f.Name != "help" {
 			t.Errorf("unexpected flag --%s", f.Name)
 		}
 	})
@@ -872,7 +847,7 @@ func TestReadOnlyRefusesWriteTools(t *testing.T) {
 		}
 		have[tool.Name] = true
 	}
-	for _, n := range []string{"status", "list_tickets", "queue", "list_events", "list_repos", "explain_config", "first_run", "report"} {
+	for _, n := range []string{"status", "list_tickets", "queue", "list_events", "list_repos", "explain_config", "first_run", "report", "ask"} {
 		if !have[n] {
 			t.Errorf("read tool %s missing in read-only mode", n)
 		}

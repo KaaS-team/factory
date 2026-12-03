@@ -1,46 +1,211 @@
-// Package intake receives answers that arrive from outside the factory, such as a Slack button click.
 package intake
 
 import (
+	"bytes"
+	"context"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strconv"
+	"strings"
 	"time"
 
+	"github.com/KaaS-team/factory/internal/attention"
 	"github.com/KaaS-team/factory/internal/notify"
 )
 
-// Slack serves Slack's interactivity request URL. It checks Slack's request signature, reads the
-// Approve or Reject button a notify.Slack message carried, and hands the answer to the Resolver,
-// the same one every other approval channel uses.
-type Slack struct {
-	signingSecret []byte
-	tokenKey      []byte
-	resolver      notify.Resolver
-	now           func() time.Time
+const (
+	maxBody       = 1 << 20
+	slackMaxSkew  = 5 * time.Minute
+	slackTitleMax = 120
+)
+
+// Replier posts a message in a Slack thread.
+type Replier interface {
+	Reply(ctx context.Context, channel, threadTS, text string) error
 }
 
-// MaxSkew is how old a Slack request timestamp may be; an older one is a replay.
-const MaxSkew = 5 * time.Minute
+// Slack handles Slack Events API calls: an app_mention creates a ticket and the bot answers in the
+// thread. Every request must carry a valid v0 signature made with Secret.
+type Slack struct {
+	Secret  string // signing secret, never logged
+	Store   Store
+	Replier Replier // nil means no reply
+	Now     func() time.Time
+}
 
-// NewSlack refuses an empty signing secret or token key, so an unset config cannot accept clicks.
-func NewSlack(signingSecret, tokenKey []byte, r notify.Resolver, now func() time.Time) (*Slack, error) {
-	if len(signingSecret) == 0 || len(tokenKey) == 0 {
-		return nil, errors.New("slack intake needs a signing secret and a token key")
+// VerifySlack checks Slack's v0 signature: HMAC-SHA256 over "v0:<timestamp>:<body>", sent in
+// X-Slack-Signature, with a timestamp no more than five minutes from now (replay guard).
+func VerifySlack(secret string, h http.Header, body []byte, now time.Time) bool {
+	ts, err := strconv.ParseInt(h.Get("X-Slack-Request-Timestamp"), 10, 64)
+	if err != nil || secret == "" {
+		return false
+	}
+	if d := now.Sub(time.Unix(ts, 0)); d > slackMaxSkew || d < -slackMaxSkew {
+		return false
+	}
+	return hmacHexEqual(secret, []byte(fmt.Sprintf("v0:%d:%s", ts, body)), "v0=", h.Get("X-Slack-Signature"))
+}
+
+func hmacHexEqual(secret string, msg []byte, prefix, got string) bool {
+	m := hmac.New(sha256.New, []byte(secret))
+	m.Write(msg)
+	want := prefix + hex.EncodeToString(m.Sum(nil))
+	return hmac.Equal([]byte(want), []byte(got))
+}
+
+type slackEnvelope struct {
+	Type      string `json:"type"`
+	Challenge string `json:"challenge"`
+	EventID   string `json:"event_id"`
+	Event     struct {
+		Type     string `json:"type"`
+		Channel  string `json:"channel"`
+		Text     string `json:"text"`
+		TS       string `json:"ts"`
+		ThreadTS string `json:"thread_ts"`
+		BotID    string `json:"bot_id"`
+	} `json:"event"`
+}
+
+var mention = regexp.MustCompile(`<@[A-Z0-9]+>`)
+
+// ServeHTTP implements http.Handler.
+func (s *Slack) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	body, err := io.ReadAll(io.LimitReader(r.Body, maxBody))
+	if err != nil {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+	now := time.Now
+	if s.Now != nil {
+		now = s.Now
+	}
+	if !VerifySlack(s.Secret, r.Header, body, now()) {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+	var env slackEnvelope
+	if json.Unmarshal(body, &env) != nil {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+	switch env.Type {
+	case "url_verification":
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]string{"challenge": env.Challenge})
+		return
+	case "event_callback":
+	default:
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+	e := env.Event
+	// Ignore other events and the bot's own messages so a reply never makes a ticket.
+	if e.Type != "app_mention" || e.BotID != "" {
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+	text := strings.TrimSpace(mention.ReplaceAllString(e.Text, ""))
+	if text == "" {
+		text = "Slack request"
+	}
+	title, _, _ := strings.Cut(text, "\n")
+	if len(title) > slackTitleMax {
+		title = title[:slackTitleMax]
+	}
+	c, err := s.Store.Create(r.Context(), NewTicket{
+		Source: SourceSlack, Key: e.Channel + "/" + e.TS, Title: title, Body: text,
+	})
+	if err != nil {
+		http.Error(w, "could not create ticket", http.StatusInternalServerError)
+		return
+	}
+	// Slack retries an event it thinks failed; only the first delivery answers in the thread.
+	if c.New && s.Replier != nil {
+		thread := e.ThreadTS
+		if thread == "" {
+			thread = e.TS
+		}
+		_ = s.Replier.Reply(r.Context(), e.Channel, thread, fmt.Sprintf("Created %s: %s. I will update this thread as it moves.", c.ID, c.Title))
+	}
+	w.WriteHeader(http.StatusOK)
+}
+
+// Poster is a Replier that calls Slack's chat.postMessage with a bot token.
+type Poster struct {
+	BaseURL string // default https://slack.com
+	Token   string // bot token, never logged
+	Client  *http.Client
+}
+
+// Reply implements Replier.
+func (p Poster) Reply(ctx context.Context, channel, threadTS, text string) error {
+	base := p.BaseURL
+	if base == "" {
+		base = "https://slack.com"
+	}
+	b, _ := json.Marshal(map[string]string{"channel": channel, "thread_ts": threadTS, "text": text})
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, base+"/api/chat.postMessage", bytes.NewReader(b))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Authorization", "Bearer "+p.Token)
+	req.Header.Set("Content-Type", "application/json; charset=utf-8")
+	c := p.Client
+	if c == nil {
+		c = &http.Client{Timeout: 10 * time.Second}
+	}
+	resp, err := c.Do(req)
+	if err != nil {
+		return fmt.Errorf("slack: post failed")
+	}
+	defer func() { _ = resp.Body.Close() }()
+	var out struct {
+		OK    bool   `json:"ok"`
+		Error string `json:"error"`
+	}
+	_ = json.NewDecoder(io.LimitReader(resp.Body, maxBody)).Decode(&out)
+	if !out.OK {
+		return fmt.Errorf("slack: post refused: %s", out.Error)
+	}
+	return nil
+}
+
+// SlackActions serves Slack's interactivity request URL: the Approve or Reject button a
+// notify.Slack approval message carried. It checks the request with VerifySlack, checks the
+// button's signed token, and hands the answer to notify.Resolver, which closes the same attention
+// item the web inbox closes.
+type SlackActions struct {
+	secret   string
+	tokenKey []byte
+	resolver notify.Resolver
+	now      func() time.Time
+}
+
+// NewSlackActions refuses an empty signing secret or token key, so an unset config cannot accept clicks.
+func NewSlackActions(secret string, tokenKey []byte, r notify.Resolver, now func() time.Time) (*SlackActions, error) {
+	if secret == "" || len(tokenKey) == 0 {
+		return nil, errors.New("slack actions need a signing secret and a token key")
 	}
 	if now == nil {
 		now = time.Now
 	}
-	return &Slack{signingSecret: signingSecret, tokenKey: tokenKey, resolver: r, now: now}, nil
+	return &SlackActions{secret: secret, tokenKey: tokenKey, resolver: r, now: now}, nil
 }
 
-type slackPayload struct {
+type slackAction struct {
 	Type string `json:"type"`
 	User struct {
 		ID string `json:"id"`
@@ -51,69 +216,53 @@ type slackPayload struct {
 	} `json:"actions"`
 }
 
-// ServeHTTP answers one interactivity request.
-func (s *Slack) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	raw, err := io.ReadAll(io.LimitReader(r.Body, 1<<16))
-	if err != nil || !s.signed(r.Header, raw) {
-		reply(w, http.StatusUnauthorized, "unauthorized", "request signature is not valid")
+// ServeHTTP answers one button click.
+func (s *SlackActions) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		actionReply(w, http.StatusMethodNotAllowed, "method_not_allowed", "POST only")
+		return
+	}
+	raw, err := io.ReadAll(io.LimitReader(r.Body, maxBody))
+	if err != nil || !VerifySlack(s.secret, r.Header, raw, s.now()) {
+		actionReply(w, http.StatusUnauthorized, "unauthorized", "request signature is not valid")
 		return
 	}
 	form, err := url.ParseQuery(string(raw))
-	var p slackPayload
+	var p slackAction
 	if err != nil || json.Unmarshal([]byte(form.Get("payload")), &p) != nil || p.Type != "block_actions" || len(p.Actions) != 1 {
-		reply(w, http.StatusBadRequest, "bad_request", "expected one block action")
+		actionReply(w, http.StatusBadRequest, "bad_request", "expected one block action")
 		return
 	}
 	act := p.Actions[0]
-	var d notify.Decision
-	switch act.ActionID {
-	case notify.ActionApprove:
-		d = notify.Approve
-	case notify.ActionReject:
-		d = notify.Reject
-	default:
-		reply(w, http.StatusBadRequest, "bad_request", "unknown action")
+	d, ok := map[string]attention.Action{notify.ActionApprove: attention.Approve, notify.ActionReject: attention.Reject}[act.ActionID]
+	if !ok {
+		actionReply(w, http.StatusBadRequest, "bad_request", "unknown action")
 		return
 	}
 	a, err := notify.ParseToken(s.tokenKey, act.Value)
 	if err != nil {
-		reply(w, http.StatusBadRequest, "bad_token", err.Error())
+		actionReply(w, http.StatusBadRequest, "bad_token", err.Error())
 		return
 	}
+	pr := a.Repo + "#" + strconv.Itoa(a.PR)
 	switch err := s.resolver.Resolve(r.Context(), a, d, "slack:"+p.User.ID); {
 	case errors.Is(err, notify.ErrNotAllowed):
-		reply(w, http.StatusForbidden, "not_allowed", "you may not answer this approval")
+		actionReply(w, http.StatusForbidden, "not_allowed", "you may not answer this approval")
 	case errors.Is(err, notify.ErrStale):
-		reply(w, http.StatusConflict, "stale", "the PR changed after this approval was requested; approve the new request")
+		actionReply(w, http.StatusConflict, "stale", "the PR changed after this approval was requested; approve the new request")
+	case errors.Is(err, attention.ErrNotFound):
+		actionReply(w, http.StatusNotFound, "not_found", "that item is closed or does not exist")
 	case err != nil:
-		reply(w, http.StatusBadGateway, "resolve_failed", "the approval could not be applied")
-	case d == notify.Approve:
-		reply(w, http.StatusOK, "", "approved "+a.Repo+"#"+strconv.Itoa(a.PR)+" at "+short(a.SHA))
+		actionReply(w, http.StatusBadGateway, "resolve_failed", "the approval could not be applied")
+	case d == attention.Approve:
+		actionReply(w, http.StatusOK, "", "approved "+pr+" at "+a.SHA[:min(len(a.SHA), 12)])
 	default:
-		reply(w, http.StatusOK, "", "rejected "+a.Repo+"#"+strconv.Itoa(a.PR))
+		actionReply(w, http.StatusOK, "", "rejected "+pr)
 	}
 }
 
-// signed checks Slack's v0 signature: HMAC-SHA256 of "v0:<timestamp>:<body>", within MaxSkew.
-func (s *Slack) signed(h http.Header, raw []byte) bool {
-	ts := h.Get("X-Slack-Request-Timestamp")
-	sec, err := strconv.ParseInt(ts, 10, 64)
-	if err != nil {
-		return false
-	}
-	if age := s.now().Sub(time.Unix(sec, 0)); age > MaxSkew || age < -MaxSkew {
-		return false
-	}
-	mac := hmac.New(sha256.New, s.signingSecret)
-	mac.Write([]byte("v0:" + ts + ":"))
-	mac.Write(raw)
-	return hmac.Equal([]byte(h.Get("X-Slack-Signature")), []byte("v0="+hex.EncodeToString(mac.Sum(nil))))
-}
-
-func short(sha string) string { return sha[:min(len(sha), 12)] }
-
-// reply writes Slack's ephemeral text, plus the error code when there is one.
-func reply(w http.ResponseWriter, status int, code, text string) {
+// actionReply writes Slack's ephemeral text, plus the error code when there is one.
+func actionReply(w http.ResponseWriter, status int, code, text string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	body := map[string]string{"response_type": "ephemeral", "text": text}

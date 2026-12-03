@@ -2,9 +2,9 @@
 // through the routines HTTP API: it creates a disabled trigger with no
 // schedule, runs it, and watches the session.
 //
-// The request and response shapes below are this package's assumption of the
-// API. They are not confirmed against the live service; the recorded goldens
-// in testdata pin what this client sends, not what the service accepts.
+// Request and response bodies are this package's assumption, not confirmed
+// live: on 2026-12-03 (#760) these paths answered 401 unauthenticated, not 404,
+// but no credentialed fixtures exist yet, so operators should run "local".
 package routines
 
 import (

@@ -2,8 +2,8 @@
 // documented fire endpoint, and the rate limiter that keeps it inside the
 // per-routine and per-account hourly caps.
 //
-// The reply shape below is this package's assumption; it is not confirmed
-// against the live API. The fire API cannot steer, cancel or report usage.
+// The reply shape is assumed, not confirmed live; the path answered 401, not 404,
+// unauthenticated (#760). The fire API cannot steer, cancel or report usage.
 package fire
 
 import (

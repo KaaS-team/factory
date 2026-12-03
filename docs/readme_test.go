@@ -33,6 +33,46 @@ func TestReadmeListsEveryCommand(t *testing.T) {
 	}
 }
 
+// TestReadmeTableNamesRealCommands fails when the README command table names a command that is not
+// a top-level command in docs/cli-reference.md, which a test keeps equal to `factory --help`.
+func TestReadmeTableNamesRealCommands(t *testing.T) {
+	_, table, ok := strings.Cut(read(t, "../README.md"), "### Command list")
+	if !ok {
+		t.Fatal("README.md has no Command list table")
+	}
+	known := map[string]bool{}
+	for _, m := range regexp.MustCompile(`(?m)^## factory ([a-z0-9-]+)$`).FindAllStringSubmatch(read(t, "cli-reference.md"), -1) {
+		known[m[1]] = true
+	}
+	n := 0
+	started := false
+	for _, line := range strings.Split(table, "\n") {
+		if !strings.HasPrefix(line, "|") {
+			if started {
+				break // the first line after the table ends it
+			}
+			continue
+		}
+		started = true
+		if strings.HasPrefix(line, "| Group") || strings.HasPrefix(line, "|---") {
+			continue
+		}
+		cells := strings.Split(line, "|")
+		if len(cells) < 3 {
+			continue
+		}
+		for _, m := range regexp.MustCompile("`([a-z0-9-]+)`").FindAllStringSubmatch(cells[2], -1) {
+			n++
+			if !known[m[1]] {
+				t.Errorf("README.md lists %q, which is not a factory command", m[1])
+			}
+		}
+	}
+	if n == 0 {
+		t.Error("README.md command table lists no commands")
+	}
+}
+
 // TestReadmeShape fails on a long README, a wrong repo name, or a missing install route.
 func TestReadmeShape(t *testing.T) {
 	readme := read(t, "../README.md")
@@ -60,5 +100,21 @@ func TestNoOldRepoName(t *testing.T) {
 		if f != "CHANGELOG.md" {
 			t.Errorf("%s names the old repo %s; it is KaaS-team/factory", f, oldName)
 		}
+	}
+}
+
+// TestBrandBlock fails when the README or the README template loses its "Built by KaaS" block, the
+// public-repo table is empty, or the repo has no security policy (#210).
+func TestBrandBlock(t *testing.T) {
+	for _, p := range []string{"../README.md", "brand.md"} {
+		if s := read(t, p); !strings.Contains(s, "Built by [KaaS](https://kaas.team)") || !strings.Contains(s, "https://kaas.team") {
+			t.Errorf("%s lacks the Built by KaaS block", p)
+		}
+	}
+	if !regexp.MustCompile(`(?m)^\| kaas-team/\S+ \| \S`).MatchString(read(t, "brand.md")) {
+		t.Error("docs/brand.md lists no public repo with a description")
+	}
+	if !strings.Contains(read(t, "../SECURITY.md"), "## Reporting") {
+		t.Error("SECURITY.md has no Reporting section")
 	}
 }
