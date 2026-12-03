@@ -24,13 +24,17 @@ type GitWorktrees struct {
 	Root string
 }
 
-// Add returns <Root>/factory-<ticket>-a<attempt>, creating it when absent so
-// a retried dispatch finds the same worktree.
+// Dir is the worktree of one attempt: <Root>/factory-<ticket>-a<attempt>. `factory open` reads it back.
+func (g GitWorktrees) Dir(ticket api.TicketID, attempt int) string {
+	return filepath.Join(g.Root, fmt.Sprintf("factory-%s-a%d", ticket, attempt))
+}
+
+// Add returns Dir for the brief, creating it when absent so a retried dispatch finds the same worktree.
 func (g GitWorktrees) Add(ctx context.Context, b api.Brief) (string, error) {
 	if _, err := brief.Render(b); err != nil { // refs and ticket are checked there
 		return "", err
 	}
-	dir := filepath.Join(g.Root, fmt.Sprintf("factory-%s-a%d", b.Ticket, b.Attempt))
+	dir := g.Dir(b.Ticket, b.Attempt)
 	if _, err := os.Stat(dir); err == nil {
 		if !g.registered(ctx, dir) {
 			return "", fmt.Errorf("local: %s exists but is not a worktree of %s; remove it", dir, g.Repo)

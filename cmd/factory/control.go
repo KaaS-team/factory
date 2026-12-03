@@ -129,8 +129,7 @@ var dispatchers = map[string]func(context.Context, config.Config) (api.Dispatche
 		if err != nil {
 			return nil, err
 		}
-		root := filepath.Join(repo, ".factory", "worktrees")
-		cfg := local.Config{Worktrees: local.GitWorktrees{Repo: repo, Root: root}, MaxConcurrent: c.Slots,
+		cfg := local.Config{Worktrees: worktrees(repo), MaxConcurrent: c.Slots,
 			Sandbox: c.Sandbox && canJail(sandbox.Probe()), GitDir: filepath.Join(repo, ".git"), Runtime: c.SandboxRuntime}
 		if err := checkRuntime(c.SandboxRuntime); err != nil {
 			return nil, err
@@ -155,7 +154,7 @@ var dispatchers = map[string]func(context.Context, config.Config) (api.Dispatche
 		if err != nil {
 			return nil, err
 		}
-		cfg.Source = local.GitWorktrees{Repo: repo, Root: filepath.Join(repo, ".factory", "worktrees")}.Add
+		cfg.Source = worktrees(repo).Add
 		cfg.MaxConcurrent = c.Slots
 		return k8s.New(ctx, cfg)
 	},
