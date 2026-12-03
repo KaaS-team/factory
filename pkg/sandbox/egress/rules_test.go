@@ -136,3 +136,32 @@ func TestDNSServersDefault(t *testing.T) {
 		t.Fatalf("set = %v", got)
 	}
 }
+
+func TestTaskAllowlist(t *testing.T) {
+	n, err := TaskAllowlist([]string{"api.github.com", "*.golang.org"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		host string
+		ips  []net.IP
+		want bool
+	}{
+		{"api.github.com", ips("140.82.112.6"), true},
+		{"proxy.golang.org", nil, true},
+		{"golang.org", nil, false},
+		{"attacker.example", ips("93.184.216.34"), false},
+		{"93.184.216.34", nil, false},
+		{"api.github.com", ips("127.0.0.1"), false},
+	}
+	for _, c := range cases {
+		if got := n.Allowed(c.host, c.ips); got != c.want {
+			t.Errorf("Allowed(%q, %v) = %v, want %v", c.host, c.ips, got, c.want)
+		}
+	}
+	for _, bad := range [][]string{{"0.0.0.0/0"}, {"a*.com"}, {""}} {
+		if _, err := TaskAllowlist(bad); err == nil {
+			t.Errorf("TaskAllowlist(%q) accepted", bad)
+		}
+	}
+}

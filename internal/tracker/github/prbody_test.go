@@ -135,3 +135,47 @@ func TestIssueRef(t *testing.T) {
 		t.Fatal("IssueRef(7)")
 	}
 }
+
+// G7: Evidence carries each gate with its output and Not verified names every criterion that did
+// not pass. The whole body is pinned by a golden file.
+func TestRenderPRBodyEvidenceGolden(t *testing.T) {
+	cases := []struct {
+		golden   string
+		gates    []gh.Gate
+		criteria []gh.Criterion
+	}{
+		{
+			golden: "prbody_evidence.golden",
+			gates: []gh.Gate{
+				{Name: "just check", Output: "ok  github.com/x/y 0.3s\ngate: 0 errors, 0 warnings\n"},
+				{Name: "revert check", Output: "--- FAIL: TestLease"},
+			},
+			criteria: []gh.Criterion{
+				{ID: "AC-1", Status: "pass"},
+				{ID: "AC-2", Status: "unverified", Gap: "needs a browser"},
+				{ID: "AC-3", Status: "fail"},
+			},
+		},
+		{golden: "prbody_no_gates.golden"},
+		{
+			golden:   "prbody_all_verified.golden",
+			gates:    []gh.Gate{{Name: "just check", Output: "gate: 0 errors, 0 warnings"}},
+			criteria: []gh.Criterion{{ID: "AC-1", Status: "pass"}},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.golden, func(t *testing.T) {
+			parts := gh.PRParts{
+				WhatChanged: "## What changed\n\ng",
+				Acceptance:  "## Acceptance\n\n- [x] one",
+				Closes:      "Closes #4",
+				RunDetails:  gh.IssueRef(12),
+			}
+			parts.Evidence, parts.NotVerified = gh.RenderEvidence(tc.gates, tc.criteria)
+			got := gh.RenderPRBody("the body", parts)
+			if want := string(golden(t, tc.golden)); got != want {
+				t.Fatalf("body differs from %s:\ngot:\n%s\nwant:\n%s", tc.golden, got, want)
+			}
+		})
+	}
+}

@@ -46,7 +46,7 @@ func release(t *testing.T, version, body string) fakeRelease {
 	_, _ = tw.Write([]byte(body))
 	_ = tw.Close()
 	_ = gz.Close()
-	name := selfupdate.AssetName(version, runtime.GOOS, runtime.GOARCH)
+	name := selfupdate.AssetName(runtime.GOOS, runtime.GOARCH)
 	sum := sha256.Sum256(buf.Bytes())
 	return fakeRelease{version: version, files: map[string][]byte{
 		name:            buf.Bytes(),
@@ -95,7 +95,7 @@ func TestSelfUpgrade_BadChecksumKeepsTheBinary(t *testing.T) {
 	exe := filepath.Join(t.TempDir(), "factory")
 	_ = os.WriteFile(exe, []byte("old"), 0o755)
 	rel := release(t, "v0.2.0", "new")
-	rel.files["checksums.txt"] = []byte(strings.Repeat("0", 64) + "  " + selfupdate.AssetName("v0.2.0", runtime.GOOS, runtime.GOARCH) + "\n")
+	rel.files["checksums.txt"] = []byte(strings.Repeat("0", 64) + "  " + selfupdate.AssetName(runtime.GOOS, runtime.GOARCH) + "\n")
 	if _, err := runSelf(t, "v0.1.0", rel, exe); err == nil || !strings.Contains(err.Error(), "checksum mismatch") {
 		t.Fatalf("got %v", err)
 	}
