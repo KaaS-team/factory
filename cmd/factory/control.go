@@ -110,6 +110,7 @@ var dispatchers = map[string]func(context.Context, config.Config) (api.Dispatche
 		if tok == "" {
 			return nil, fmt.Errorf("dispatcher claude-cloud: env var %s is not set", envRoutinesToken)
 		}
+		fmt.Fprintln(os.Stderr, config.DispatcherNote(c.Dispatcher))
 		return routines.New(routines.Config{BaseURL: routinesURL(), Token: tok, MaxConcurrent: c.Slots})
 	},
 	"fire": func(_ context.Context, c config.Config) (api.Dispatcher, error) {

@@ -113,11 +113,15 @@ func writeSARIF(r Report, path string) error {
 	return os.WriteFile(path, js, 0o644)
 }
 
-// runFix dispatches the first fix and prints the plan, or the PR number and scorecard.
+// runFix dispatches the first fix and prints the plan, or the PR number and scorecard. A dry run only
+// prints the plan, so it builds no dispatcher and needs no token.
 func runFix(cmd *cobra.Command, r Report, co cmdOpts) error {
-	e, err := co.exec(cmd.Context())
-	if err != nil {
-		return err
+	var e Exec
+	if !r.DryRun {
+		var err error
+		if e, err = co.exec(cmd.Context()); err != nil {
+			return err
+		}
 	}
 	res, err := Execute(cmd.Context(), r, e)
 	if err != nil {
