@@ -82,8 +82,10 @@ func TestTrackerErrors(t *testing.T) {
 func TestDispatcherTable(t *testing.T) {
 	t.Setenv("CLAUDE_ROUTINES_TOKEN", "t")
 	t.Setenv("CLAUDE_ROUTINE_ID", "rt_1")
+	t.Setenv("FACTORY_K8S_API", "https://k8s.test")
+	t.Setenv("FACTORY_K8S_RUNTIME_URL", "http://{name}.runs.test")
 	t.Chdir(t.TempDir())
-	for _, name := range []string{"claude-cloud", "fire", "local"} {
+	for _, name := range []string{"claude-cloud", "fire", "k8s", "local"} {
 		d, err := buildDispatcher(context.Background(), config.Config{Dispatcher: name, Slots: 2})
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
@@ -97,9 +99,12 @@ func TestDispatcherTable(t *testing.T) {
 func TestDispatcherErrors(t *testing.T) {
 	t.Setenv("CLAUDE_ROUTINES_TOKEN", "")
 	t.Setenv("CLAUDE_ROUTINE_ID", "")
+	t.Setenv("KUBERNETES_SERVICE_HOST", "")
+	t.Setenv("FACTORY_K8S_API", "")
 	for _, tc := range []struct{ name, want string }{
-		{"mystery", "dispatcher: unknown \"mystery\" (allowed: claude-cloud, fire, local)"},
+		{"mystery", "dispatcher: unknown \"mystery\" (allowed: claude-cloud, fire, k8s, local)"},
 		{"claude-cloud", "CLAUDE_ROUTINES_TOKEN"},
+		{"k8s", "FACTORY_K8S_API"},
 		{"fire", "CLAUDE_ROUTINE_ID"},
 	} {
 		if tc.name == "fire" {
