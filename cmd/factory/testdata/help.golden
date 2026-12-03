@@ -532,7 +532,7 @@ Usage:
 Flags:
       --accessible          plain numbered prompts instead of the full-screen form
       --dir string          repo root to write into (default ".")
-      --dispatcher string   dispatcher: local, claude-cloud, fire; default from the tier
+      --dispatcher string   dispatcher: local, claude-cloud, fire; default local
       --force               overwrite an existing .factory/factory.yaml
   -h, --help                help for init
       --repo string         owner/name; default from the origin remote
