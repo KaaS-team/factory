@@ -65,11 +65,6 @@ factory retry <ticket>
 
 `plan` turns a goal into a ticket graph. `--approve` files it. `run` starts the loop.
 
-`factory apply <proposal.json> --dir <checkout>` is the write half of the propose and apply split. It
-threat-scans an agent's proposal (secrets, CI or hook edits, paths that leave the checkout, network
-calls off the task's egress allowlist) and writes the changes only when the scan is clean. A refused
-proposal writes nothing, prints each finding and exits 3.
-
 ### Command list
 
 | Group | Commands |
@@ -110,16 +105,8 @@ Pick one with `factory init --tier <name>`. Each tier is a preset you can edit a
 ## Configuration
 
 Settings come from layers, lowest to highest: defaults, the org file, the team file, the repository
-file, `FACTORY_*` variables, and flags. The org layer is a ceiling. Every key is in
-[docs/config.md](docs/config.md).
-
-`sandbox_runtime` picks where the local dispatcher runs each agent. Empty or `local` keeps the host
-jail. `remote` uses the service `FACTORY_SANDBOX_URL` names. `docker`, `microsandbox` and `e2b` are
-opt-in boxes: when the worktree has a .factory/setup.json file (a base image and setup steps), the first
-run builds a warm image from it and later runs start from that image. `docker` needs that file, since
-it has no default image; `microsandbox` and `e2b` reach their service through `FACTORY_SANDBOX_URL`
-and `FACTORY_SANDBOX_TOKEN` and refuse to start without them. The box gets the worktree path as its
-working directory; it does not mount or copy the worktree.
+file, `FACTORY_*` variables, and flags. The org layer is a ceiling. Every key is in [docs/config.md](docs/config.md).
+`sandbox_runtime` may also be `docker`, `microsandbox` or `e2b` (opt-in, warm image from a .factory/setup.json file).
 
 ## Links
 

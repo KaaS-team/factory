@@ -54,5 +54,5 @@ func init() {
 		}
 		cmd.Flags().StringVar(&dir, "dir", ".", "checkout to write the changes into")
 		return cmd
-	})
+	}, noTool("the apply job holds write access; an agent that proposes changes must never apply its own proposal"))
 }
