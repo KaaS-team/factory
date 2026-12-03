@@ -1,0 +1,28 @@
+## What changed
+
+g
+
+the body
+
+## Acceptance
+
+- [x] one
+
+## Evidence
+
+`just check`
+
+```
+gate: 0 errors, 0 warnings
+```
+
+## Not verified
+
+- Nothing: every gate above ran and every acceptance line passed.
+
+Closes #4
+
+The receipt is in the run-details comment on #12.
+
+---
+Shipped with [KaaS Factory](https://kaas.team)

@@ -1,0 +1,15 @@
+{
+  "totalCount": 1,
+  "count": 1,
+  "comments": [
+    {
+      "workItemId": 7,
+      "commentId": 3001,
+      "id": 3001,
+      "version": 1,
+      "text": "<p>Looks good</p>",
+      "createdBy": {"displayName": "Dev", "uniqueName": "dev@example.com"},
+      "createdDate": "2026-11-03T10:00:00Z"
+    }
+  ]
+}

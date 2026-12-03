@@ -1,0 +1,10 @@
+{
+  "queryType": "flat",
+  "queryResultType": "workItem",
+  "asOf": "2026-11-05T08:00:00.000Z",
+  "columns": [{"referenceName": "System.Id", "name": "ID", "url": "https://dev.azure.com/acme/_apis/wit/fields/System.Id"}],
+  "workItems": [
+    {"id": 7, "url": "https://dev.azure.com/acme/_apis/wit/workItems/7"},
+    {"id": 9, "url": "https://dev.azure.com/acme/_apis/wit/workItems/9"}
+  ]
+}

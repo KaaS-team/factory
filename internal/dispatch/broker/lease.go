@@ -11,6 +11,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 )
@@ -251,6 +254,38 @@ func (l *Leaser) Heartbeat(id string) error {
 	}
 	w.seen = l.o.Now()
 	return nil
+}
+
+// WorkerState is one registered worker as Workers reports it: a copy, safe to keep.
+type WorkerState struct {
+	ID       string
+	Pool     string
+	Labels   map[string]string
+	Caps     []string
+	Draining bool
+	LastSeen time.Time
+	Job      string // the job it holds a lease on, empty when idle
+}
+
+// Workers returns every registered worker, lost ones included, sorted by id. The admin console
+// grades them against TTL.
+func (l *Leaser) Workers() []WorkerState {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.sweepLocked()
+	held := map[string]string{}
+	for _, jid := range l.order {
+		if r := l.jobs[jid]; r.state == StateLeased {
+			held[r.worker] = jid
+		}
+	}
+	out := make([]WorkerState, 0, len(l.workers))
+	for _, w := range l.workers {
+		out = append(out, WorkerState{ID: w.ID, Pool: w.Pool, Labels: maps.Clone(w.Labels), Caps: slices.Clone(w.Caps),
+			Draining: w.Draining, LastSeen: w.seen, Job: held[w.ID]})
+	}
+	slices.SortFunc(out, func(a, b WorkerState) int { return strings.Compare(a.ID, b.ID) })
+	return out
 }
 
 // Drain stops new leases for the worker. Its current lease may finish.

@@ -13,6 +13,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/KaaS-team/factory/ee/contract"
 	"github.com/KaaS-team/factory/internal/api"
 	"github.com/KaaS-team/factory/internal/serve/hostguard"
 	"github.com/KaaS-team/factory/internal/web"
@@ -22,6 +23,37 @@ import (
 const DefaultAddr = "127.0.0.1:8787"
 
 type ctlKey struct{}
+
+type siteKey struct{}
+
+// Site is what an enterprise build adds to the dashboard: the identity the web app signs people in
+// with, and Mount, which serves the sign-in and admin paths beside the app.
+type Site struct {
+	Identity   contract.Identity
+	Authorizer contract.Authorizer
+	Org        string
+	SSO        *web.SSO
+	Mount      func(app http.Handler) http.Handler
+}
+
+// WithSite returns a context that carries the enterprise Site NewCommand serves.
+func WithSite(ctx context.Context, s Site) context.Context {
+	return context.WithValue(ctx, siteKey{}, s)
+}
+
+// handler is the web app with the Site's identity, when the context carries one.
+func handler(ctx context.Context, ctl api.Control, opts web.Options) http.Handler {
+	site, ok := ctx.Value(siteKey{}).(Site)
+	if !ok {
+		return web.Handler(ctl, opts)
+	}
+	opts.Identity, opts.Authorizer, opts.Org, opts.SSO = site.Identity, site.Authorizer, site.Org, site.SSO
+	h := web.Handler(ctl, opts)
+	if site.Mount != nil {
+		h = site.Mount(h)
+	}
+	return h
+}
 
 // WithControl returns a context that carries the Control NewCommand serves.
 func WithControl(ctx context.Context, ctl api.Control) context.Context {
@@ -50,7 +82,7 @@ func NewCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			srv := &http.Server{Handler: hostguard.New(addr, os.Getenv)(web.Handler(ctl, web.Options{Operator: operator, AllowActions: allowActions})), ReadHeaderTimeout: 10 * time.Second}
+			srv := &http.Server{Handler: hostguard.New(addr, os.Getenv)(handler(ctx, ctl, web.Options{Operator: operator, AllowActions: allowActions})), ReadHeaderTimeout: 10 * time.Second}
 			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "dashboard on http://%s\n", ln.Addr())
 			done := make(chan struct{})
 			go func() {

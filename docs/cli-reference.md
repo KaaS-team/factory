@@ -325,7 +325,7 @@ Write .factory/factory.yaml from a tier preset
 |---|---|---|---|
 | `--accessible` | bool | `false` | plain numbered prompts instead of the full-screen form |
 | `--dir` | string | `.` | repo root to write into |
-| `--dispatcher` | string | `` | dispatcher: local, claude-cloud, fire; default local |
+| `--dispatcher` | string | `` | dispatcher: local, claude-cloud, fire, k8s; default local |
 | `--force` | bool | `false` | overwrite an existing .factory/factory.yaml |
 | `--repo` | string | `` | owner/name; default from the origin remote |
 | `--tier` | string | `` | tier preset: solo, startup, scaleup, enterprise, regulated, oss |
@@ -428,6 +428,16 @@ Detect this repo, write a starter shadow config and list what is missing
 | `--force` | bool | `false` | overwrite an existing .factory/factory.yaml |
 | `--tier` | string | `solo` | starter tier preset, as in `factory init` |
 | `--tracker` | string | `github` | issue tracker, as in `factory init` |
+
+## factory open
+
+`factory open <ticket> [flags]`
+
+Print the worktree of a ticket's latest run, or open it in t3code with --t3
+
+| Flag | Type | Default | Description |
+|---|---|---|---|
+| `--t3` | bool | `false` | open the worktree in t3code (needs t3code or t3 on PATH) |
 
 ## factory packs
 

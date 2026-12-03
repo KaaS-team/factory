@@ -47,7 +47,10 @@ func TestTrackerTable(t *testing.T) {
 	t.Setenv("LINEAR_API_KEY", "t")
 	t.Setenv("JIRA_API_TOKEN", "t")
 	t.Setenv("JIRA_URL", "http://127.0.0.1:1")
-	for name, repo := range map[string]string{"github": "acme/shop", "linear": "ENG", "jira": "SHOP"} {
+	t.Setenv("GITLAB_TOKEN", "t")
+	t.Setenv("AZURE_DEVOPS_TOKEN", "t")
+	t.Setenv("AZURE_DEVOPS_ORG_URL", "http://127.0.0.1:1/acme")
+	for name, repo := range map[string]string{"github": "acme/shop", "linear": "ENG", "jira": "SHOP", "gitlab": "acme/shop", "azure": "Shop"} {
 		tr, err := buildTracker(config.Config{Tracker: name, Repo: repo})
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
@@ -65,7 +68,7 @@ func TestTrackerErrors(t *testing.T) {
 		cfg  config.Config
 		want string
 	}{
-		{"unknown", config.Config{Tracker: "asana"}, "tracker: unknown \"asana\" (allowed: github, jira, linear)"},
+		{"unknown", config.Config{Tracker: "asana"}, "tracker: unknown \"asana\" (allowed: azure, github, gitlab, jira, linear)"},
 		{"github without owner/repo", config.Config{Tracker: "github", Repo: "shop"}, "owner/name"},
 		{"github without token", config.Config{Tracker: "github", Repo: "a/b"}, "GITHUB_TOKEN"},
 	} {
