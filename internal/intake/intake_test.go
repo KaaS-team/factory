@@ -3,9 +3,11 @@ package intake_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -194,16 +196,18 @@ func TestAPIIdempotency(t *testing.T) {
 		_ = json.Unmarshal(w.Body.Bytes(), &o)
 		return o.ID
 	}
-	first := post("good", "k1", `{"title":"Add dark mode"}`)
-	again := post("good", "k1", `{"title":"Add dark mode"}`)
+	// Acceptance lines keep the spec guard out of it: this test is about the key alone.
+	specd := `{"title":"Add dark mode","body":"## Acceptance\n- the theme follows the system"}`
+	first := post("good", "k1", specd)
+	again := post("good", "k1", specd)
 	if first.Code != 201 || again.Code != 200 || id(first) != "api-1" || id(again) != "api-1" || again.Header().Get("Idempotent-Replayed") != "true" {
 		t.Fatalf("first %d %s, again %d %s", first.Code, first.Body, again.Code, again.Body)
 	}
 	if w := post("good", "k1", `{"title":"Something else"}`); w.Code != 409 {
 		t.Fatalf("same key, new body: %d", w.Code)
 	}
-	if w := post("good", "k2", `{"title":"Add dark mode"}`); w.Code != 201 || id(w) != "api-2" {
-		t.Fatalf("new key: %d %s", w.Code, w.Body)
+	if w := post("good", "k2", `{"title":"Add dark mode"}`); w.Code != 201 || id(w) != "api-2" || !strings.Contains(w.Body.String(), `"labels":["needs-spec"]`) {
+		t.Fatalf("new key without acceptance lines: %d %s", w.Code, w.Body)
 	}
 	if post("nope", "k3", `{"title":"t"}`).Code != 401 || post("good", "", `{"title":"t"}`).Code != 400 ||
 		post("good", "k4", `{}`).Code != 400 || post("viewer", "k5", `{"title":"t"}`).Code != 403 {
@@ -238,5 +242,54 @@ func TestFileStoreSurvivesRestart(t *testing.T) {
 	c, err := b.Create(context.Background(), intake.NewTicket{Source: "api", Key: "k", Fingerprint: "f", Title: "t"})
 	if err != nil || c.New || c.ID != "api-1" {
 		t.Fatalf("%+v %v", c, err)
+	}
+}
+
+// G7: the spec guard labels a ticket with no acceptance lines needs-spec, blocks it on a second strike
+// (a resubmission under the same key still without them) and clears both once they arrive.
+func TestSpecGuardLabels(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "tickets.jsonl")
+	st, _ := intake.OpenFileStore(path)
+	ctx := context.Background()
+	submit := func(fp, body string) intake.Created {
+		t.Helper()
+		c, err := st.Create(ctx, intake.NewTicket{Source: "api", Key: "k", Fingerprint: fp, Title: "Add export", Body: body})
+		if err != nil {
+			t.Fatalf("%s: %v", fp, err)
+		}
+		return c
+	}
+	if c := submit("a", "Export the board as CSV."); !c.New || !reflect.DeepEqual(c.Labels, []string{intake.LabelNeedsSpec}) {
+		t.Fatalf("first strike: %+v", c)
+	}
+	if c := submit("a", "Export the board as CSV."); !reflect.DeepEqual(c.Labels, []string{intake.LabelNeedsSpec}) {
+		t.Fatalf("a retry is not a strike: %+v", c)
+	}
+	if c := submit("b", "Export the board as CSV, please."); c.ID != "api-1" || !reflect.DeepEqual(c.Labels, []string{intake.LabelBlocked}) {
+		t.Fatalf("second strike: %+v", c)
+	}
+	// The store replays the latest line for the key, so the block survives a restart.
+	st, _ = intake.OpenFileStore(path)
+	if c := submit("b", ""); !reflect.DeepEqual(c.Labels, []string{intake.LabelBlocked}) {
+		t.Fatalf("after reopen: %+v", c)
+	}
+	if c := submit("c", "## Acceptance\n- AC-1: the CSV has one row per card"); c.ID != "api-1" || c.Labels != nil {
+		t.Fatalf("a spec clears the guard: %+v", c)
+	}
+	if _, err := st.Create(ctx, intake.NewTicket{Source: "api", Key: "k", Fingerprint: "d", Title: "t"}); !errors.Is(err, intake.ErrConflict) {
+		t.Fatalf("a ticket with a spec keeps its key: %v", err)
+	}
+	for body, want := range map[string][]string{
+		"":                                {intake.LabelNeedsSpec},
+		"## Acceptance\n\nnone yet":       {intake.LabelNeedsSpec},
+		"## Acceptance\n- [ ] it exports": nil,
+		"## Notes\n- not a criterion":     {intake.LabelNeedsSpec},
+	} {
+		if got := intake.SpecLabels(nil, body); !reflect.DeepEqual(got, want) {
+			t.Errorf("SpecLabels(nil, %q) = %v, want %v", body, got, want)
+		}
+	}
+	if got := intake.SpecLabels([]string{intake.LabelBlocked}, "still nothing"); !reflect.DeepEqual(got, []string{intake.LabelBlocked}) {
+		t.Errorf("a blocked ticket stays blocked: %v", got)
 	}
 }

@@ -335,7 +335,9 @@ func (t *Tracker) OpenPR(ctx context.Context, id api.TicketID, branch, base stri
 		Acceptance []string `json:"acceptance"`
 	}
 	var verdict struct {
-		Proof *Proof `json:"proof"`
+		Proof    *Proof      `json:"proof"`
+		Gates    []Gate      `json:"gates"`
+		Criteria []Criterion `json:"criteria"`
 	}
 	var pr struct {
 		Body string `json:"body"`
@@ -348,6 +350,7 @@ func (t *Tracker) OpenPR(ctx context.Context, id api.TicketID, branch, base stri
 		RunDetails:  IssueRef(n),
 		Footer:      t.footer,
 	}
+	parts.Evidence, parts.NotVerified = RenderEvidence(verdict.Gates, verdict.Criteria)
 	if len(plan.Acceptance) > 0 {
 		parts.Acceptance = "## Acceptance\n\n- [x] " + strings.Join(plan.Acceptance, "\n- [x] ")
 	}
