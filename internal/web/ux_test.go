@@ -128,13 +128,16 @@ func TestEvidenceBadges(t *testing.T) {
 func TestInboxChatParity(t *testing.T) {
 	f := newFleet(t)
 	body := call(t, enterprise(f), "GET", "/attention", "member", nil).Body.String()
-	items, err := f.Store.Open(t.Context())
+	items, err := f.Open(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
 	digest := attention.Digest(items)
 	for _, it := range items {
 		i := strings.Index(body, `id="item-`+it.ID+`"`)
+		if i < 0 {
+			t.Fatalf("no item %s on the inbox", it.ID)
+		}
 		j := strings.Index(body[i:], "</li>")
 		li := body[i : i+j]
 		var acts []string
