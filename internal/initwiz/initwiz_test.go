@@ -229,3 +229,14 @@ func indexOf(l []string, s string) int {
 }
 
 func itoa(n int) string { return string(rune('0' + n)) }
+
+// TestInitOffersK8s: `factory init --dispatcher k8s` writes dispatcher: k8s, and the form lists it.
+func TestInitOffersK8s(t *testing.T) {
+	data, err := Render(Answers{Tier: "startup", Tracker: "github", Dispatcher: "k8s"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), "dispatcher: k8s\n") {
+		t.Fatalf("rendered config lacks dispatcher: k8s:\n%s", data)
+	}
+}

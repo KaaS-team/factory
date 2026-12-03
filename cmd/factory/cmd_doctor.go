@@ -5,12 +5,15 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
 	"github.com/spf13/cobra"
 
+	"github.com/KaaS-team/factory/internal/agent"
 	"github.com/KaaS-team/factory/internal/cidrift"
+	"github.com/KaaS-team/factory/internal/dispatch/k8s"
 	"github.com/KaaS-team/factory/internal/graph"
 )
 
@@ -52,6 +55,7 @@ func runChecks() []checkRow {
 		if r, ok := dispatcherCheck(l.Config.Dispatcher); ok {
 			rows = append(rows, r)
 		}
+		rows = append(rows, agentsCheck(l.Config.Agents, exec.LookPath))
 	}
 	if r, ok := workflowsCheck("."); ok {
 		rows = append(rows, r)
@@ -93,7 +97,8 @@ func ciDriftCheck(root string) checkRow {
 }
 
 // dispatcherCheck fails when the configured dispatcher's prerequisite is missing: `claude` on PATH
-// for local, a routine id for fire. Other dispatchers have no row here.
+// for local, a routine id for fire, a FACTORY_K8S_* set that k8s.FromEnv accepts for k8s. Other
+// dispatchers have no row here.
 func dispatcherCheck(name string) (checkRow, bool) {
 	switch name {
 	case "local":
@@ -105,8 +110,47 @@ func dispatcherCheck(name string) (checkRow, bool) {
 			return checkRow{"dispatcher", statusFail, envRoutine + " is not set", "set " + envRoutine + " to the routine id to fire"}, true
 		}
 		return checkRow{Name: "dispatcher", Status: statusPass, Detail: "routine id set"}, true
+	case "k8s":
+		c, err := k8s.FromEnv(os.Getenv, os.ReadFile)
+		if err != nil {
+			return checkRow{"dispatcher", statusFail, err.Error(), "set the FACTORY_K8S_* variables; see docs/k8s.md"}, true
+		}
+		return checkRow{Name: "dispatcher", Status: statusPass, Detail: "k8s API " + c.APIURL}, true
 	}
 	return checkRow{}, false
+}
+
+// agentsCheck lists the coding agents installed on PATH and fails when the `agents` config names one
+// that is unknown or not installed.
+func agentsCheck(configured []string, lookPath func(string) (string, error)) checkRow {
+	found := agent.Detect(lookPath)
+	var installed []string
+	for _, f := range found {
+		installed = append(installed, f.Name)
+	}
+	detail := "installed: none"
+	if len(installed) > 0 {
+		detail = "installed: " + strings.Join(installed, ", ")
+	}
+	var unknown, missing []string
+	for _, n := range configured {
+		a, ok := agent.Lookup(n)
+		switch {
+		case !ok:
+			unknown = append(unknown, n)
+		case !slices.Contains(installed, n):
+			missing = append(missing, n+" ("+a.Binary()+")")
+		}
+	}
+	if len(unknown) > 0 {
+		return checkRow{"agents", statusFail, detail + "; unknown: " + strings.Join(unknown, ", "),
+			"set agents to names from: " + strings.Join(agent.Names(), ", ")}
+	}
+	if len(missing) > 0 {
+		return checkRow{"agents", statusFail, detail + "; configured but not on PATH: " + strings.Join(missing, ", "),
+			"install the named binary or remove the agent from agents"}
+	}
+	return checkRow{Name: "agents", Status: statusPass, Detail: detail}
 }
 
 func onPath(bin string, missing checkStatus, fix string) checkRow {

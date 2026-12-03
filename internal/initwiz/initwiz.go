@@ -48,7 +48,7 @@ func Tiers() []string {
 func Trackers() []string { return []string{"github", "linear", "jira"} }
 
 // Dispatchers lists the dispatcher names a user may pick, in the order the form shows them.
-func Dispatchers() []string { return []string{"local", "claude-cloud", "fire"} }
+func Dispatchers() []string { return []string{"local", "claude-cloud", "fire", "k8s"} }
 
 // Answers is what the wizard collects. Dispatcher and Repo may be empty: config.DefaultDispatcher
 // and no repo key are used then.
