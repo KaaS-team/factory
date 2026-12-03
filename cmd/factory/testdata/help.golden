@@ -7,6 +7,7 @@ Usage:
 Available Commands:
   a2a            Serve the factory as an A2A agent
   add            Pin a file from a GitHub repository (MIT or Apache-2.0 only) in factory.lock
+  apply          Threat-scan an agent's proposal file and write its changes only when the scan is clean
   ask            Ask a read-only question about a running or finished ticket, answered from its ledger and transcript
   attention      List what needs a person: approvals, refusals, stops and missing proof
   audit          Read the audit log of what the factory did
@@ -84,6 +85,19 @@ Flags:
   -h, --help          help for add
       --kind string   skill, agent, workflow or check (default: from the path)
       --root string   repository root holding factory.lock and .factory/cache (default ".")
+
+=== factory apply
+Reads one proposal (task, egress allowlist, changes) strictly, runs the threat scan for secrets,
+CI or hook edits, paths that leave the checkout and exfiltration, and writes the changes under
+--dir only when the scan finds nothing. A refused proposal writes nothing, prints each finding
+and exits 3.
+
+Usage:
+  factory apply <proposal.json> [flags]
+
+Flags:
+      --dir string   checkout to write the changes into (default ".")
+  -h, --help         help for apply
 
 === factory ask
 Ask a read-only question about a running or finished ticket, answered from its ledger and transcript

@@ -31,6 +31,16 @@ Pin a file from a GitHub repository (MIT or Apache-2.0 only) in factory.lock
 | `--kind` | string | `` | skill, agent, workflow or check (default: from the path) |
 | `--root` | string | `.` | repository root holding factory.lock and .factory/cache |
 
+## factory apply
+
+`factory apply <proposal.json> [flags]`
+
+Threat-scan an agent's proposal file and write its changes only when the scan is clean
+
+| Flag | Type | Default | Description |
+|---|---|---|---|
+| `--dir` | string | `.` | checkout to write the changes into |
+
 ## factory ask
 
 `factory ask <ticket> <question...> [flags]`

@@ -69,7 +69,7 @@ factory retry <ticket>
 | Group | Commands |
 |---|---|
 | Set up | `doctor`, `smoke`, `init`, `onboard`, `first-run`, `ready`, `config`, `packs`, `add`, `upgrade`, `version` |
-| Plan and run | `plan`, `plan-review`, `triage`, `run`, `stack`, `program`, `resume`, `dispatch`, `serve`, `worker`, `eval`, `design`, `review`, `review-dismiss`, `learn`, `repomap`, `checkpoint`, `browsercheck` |
+| Plan and run | `plan`, `plan-review`, `triage`, `run`, `stack`, `program`, `resume`, `dispatch`, `serve`, `worker`, `eval`, `design`, `review`, `review-dismiss`, `learn`, `repomap`, `checkpoint`, `browsercheck`, `apply` |
 | Watch and steer | `status`, `queue`, `logs`, `open`, `steer`, `ask`, `manage`, `cancel`, `retry`, `board`, `dashboard`, `report`, `shadow`, `audit`, `attention`, `metrics` |
 | Connect | `mcp`, `a2a`, `intake` |
 
@@ -106,6 +106,7 @@ Pick one with `factory init --tier <name>`. Each tier is a preset you can edit a
 Settings come from layers, lowest to highest: defaults, the org file, the team file, the repository
 file, `FACTORY_*` variables, and flags. The org layer is a ceiling. Every key is in
 [docs/config.md](docs/config.md). Alerts are off until `notify.channels` lists one ([notifications](docs/install.md#notifications)).
+`sandbox_runtime` may also be `docker`, `microsandbox` or `e2b` (opt-in, warm image from a .factory/setup.json file).
 
 ## Links
 
