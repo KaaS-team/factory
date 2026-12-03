@@ -400,6 +400,29 @@ Serve the factory to Claude Code over stdio, or over HTTP with --http (MCP)
 | `--read-only` | bool | `false` | serve only the read tools; write tools are refused |
 | `--resource-url` | string | `` | public URL of the /mcp endpoint, published in the protected resource metadata (default: FACTORY_OIDC_AUDIENCE when it is a URL) |
 
+## factory merge
+
+`factory merge [flags]`
+
+Run one merge queue round under the landing policy (mode off by default: lands nothing)
+
+| Flag | Type | Default | Description |
+|---|---|---|---|
+| `--changes` | string | `` | JSON list of queued changes: id, branch, files, lines, confidence, ci, approved (- for stdin) |
+| `--landing.autopilot` | string | `` | overrides config key landing.autopilot |
+| `--landing.ci_cmd` | string | `` | overrides config key landing.ci_cmd |
+| `--landing.denied` | stringSlice | `[]` | paths no landed change may touch (glob, or dir/**) |
+| `--landing.land_cmd` | string | `` | overrides config key landing.land_cmd |
+| `--landing.max_batch` | string | `` | overrides config key landing.max_batch |
+| `--landing.max_files` | string | `` | overrides config key landing.max_files |
+| `--landing.max_lines` | string | `` | overrides config key landing.max_lines |
+| `--landing.mode` | string | `` | overrides config key landing.mode |
+| `--landing.revert_cmd` | string | `` | overrides config key landing.revert_cmd |
+| `--landing.revert_watch` | string | `` | overrides config key landing.revert_watch |
+| `--landing.test_cmd` | string | `` | overrides config key landing.test_cmd |
+| `--landing.threshold` | string | `` | overrides config key landing.threshold |
+| `--landing.watch_window` | string | `` | overrides config key landing.watch_window |
+
 ## factory metrics
 
 `factory metrics [flags]`
