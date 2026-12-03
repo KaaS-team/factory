@@ -52,7 +52,7 @@ func sum(b []byte) string { s := sha256.Sum256(b); return hex.EncodeToString(s[:
 func release(t *testing.T, ver string, content []byte, checksum string) fakeSource {
 	t.Helper()
 	a := archive(t, "factory", content)
-	name := AssetName(ver, "linux", "amd64")
+	name := AssetName("linux", "amd64")
 	if checksum == "" {
 		checksum = sum(a)
 	}
@@ -142,7 +142,7 @@ func TestApplyRenamesInSameDirectory(t *testing.T) {
 
 func TestApplyRefusesAndKeepsOldBinary(t *testing.T) {
 	good := release(t, "v1.0.1", []byte("new"), "")
-	name := AssetName("v1.0.1", "linux", "amd64")
+	name := AssetName("linux", "amd64")
 	rows := []struct {
 		name, want string
 		src        fakeSource
@@ -169,7 +169,7 @@ func TestApplyRefusesAndKeepsOldBinary(t *testing.T) {
 	}
 	t.Run("archive without binary", func(t *testing.T) {
 		a := archive(t, "other", []byte("x"))
-		n := AssetName("v1.0.1", "linux", "amd64")
+		n := AssetName("linux", "amd64")
 		src := fakeSource{files: map[string][]byte{"v1.0.1/" + n: a, "v1.0.1/checksums.txt": []byte(sum(a) + " " + n)}}
 		if err := Apply(context.Background(), Release{Version: "v1.0.1"}, src, installed(t), "linux", "amd64"); err == nil {
 			t.Fatal("want error")
@@ -185,7 +185,7 @@ func TestApplyRefusesAndKeepsOldBinary(t *testing.T) {
 
 func TestGitHubSourceAgainstLocalServer(t *testing.T) {
 	a := archive(t, "factory", []byte("served"))
-	n := AssetName("v2.0.0", "linux", "amd64")
+	n := AssetName("linux", "amd64")
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/api/releases/latest":

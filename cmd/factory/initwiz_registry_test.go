@@ -1,6 +1,7 @@
 package main
 
 import (
+	"slices"
 	"testing"
 
 	"gopkg.in/yaml.v3"
@@ -14,6 +15,13 @@ func TestInitWritesOnlyRegisteredAdapters(t *testing.T) {
 	for _, name := range initwiz.Dispatchers() {
 		if _, ok := dispatchers[name]; !ok {
 			t.Errorf("init offers dispatcher %q, which no adapter is registered for", name)
+		}
+	}
+	// The other way round: a dispatcher this binary can build that init does not offer is one a user
+	// can only reach by hand-editing factory.yaml.
+	for name := range dispatchers {
+		if !slices.Contains(initwiz.Dispatchers(), name) {
+			t.Errorf("dispatcher %q is registered but `factory init` does not offer it", name)
 		}
 	}
 	for _, name := range initwiz.Trackers() {
