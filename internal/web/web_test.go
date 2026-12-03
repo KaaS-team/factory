@@ -181,6 +181,8 @@ var routeCases = map[string]routeCase{
 	"POST /runs/{id}/retry":  {method: "POST", path: "/runs/101/retry", signedOut: 401, denied: "viewer", deniedCode: 403, allowed: "bot", allowedCode: 303},
 	"POST /runs/{id}/cancel": {method: "POST", path: "/runs/101/cancel", signedOut: 401, denied: "bot", deniedCode: 403, allowed: "member", allowedCode: 303},
 	"POST /runs/{id}/steer":  {method: "POST", path: "/runs/101/steer", form: url.Values{"message": {"use the v2 client"}}, signedOut: 401, denied: "viewer", deniedCode: 403, allowed: "bot", allowedCode: 303},
+	"GET /runs/{id}/diff":    {method: "GET", path: "/runs/101/diff", signedOut: 303, denied: "web-only", deniedCode: 404, allowed: "viewer", allowedCode: 200},
+	"POST /runs/{id}/review": {method: "POST", path: "/runs/101/review", form: url.Values{"verdict": {"request_changes"}, "summary": {"tighten the loop"}}, signedOut: 401, denied: "viewer", deniedCode: 403, allowed: "member", allowedCode: 303},
 	"GET /events":            {method: "GET", path: "/events", signedOut: 401, denied: "gone", deniedCode: 401, allowed: "viewer", allowedCode: 200},
 	"GET /ticket/{id}":       {method: "GET", path: "/ticket/101", signedOut: 303, denied: "gone", deniedCode: 303, allowed: "viewer", allowedCode: 301},
 }

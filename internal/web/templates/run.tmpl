@@ -3,6 +3,7 @@
 <header class="ui-page-header">
 <div><h1><span class="ui-mono ui-muted">{{$id}}</span> {{$v.Slot.Ticket.Title}}</h1>
 <div class="ui-row fw-run-meta">{{template "chip" $v.Chip}}{{with $v.Wave}}<span class="ui-muted">Wave {{.}}</span>{{end}}{{with $v.Slot.Ticket.Repo}}<span class="ui-muted">{{.}}</span>{{end}}{{with $v.Slot.Session}}<span class="ui-muted">Attempt {{.Attempt}}</span>{{with .Dispatcher}}<span class="ui-muted">on {{.}}</span>{{end}}{{end}}{{if not $v.Slot.LastPush.IsZero}}<span class="ui-muted">Last push <time class="ui-num">{{$v.Slot.LastPush.UTC.Format "2006-01-02 15:04:05"}}</time> UTC</span>{{end}}</div></div>
+<p><a class="ui-button" href="/runs/{{$id}}/diff">Review the diff</a></p>
 {{if not $v.Finished}}<p class="fw-live ui-muted" data-live="/runs/{{$id}}/events" data-run="{{$id}}" aria-live="polite">Connecting…</p>{{end}}
 </header>
 {{with $v.Done}}<div class="ui-attention" role="status" data-status="pass"><p class="ui-attention-title">{{.}}</p></div>{{end}}
