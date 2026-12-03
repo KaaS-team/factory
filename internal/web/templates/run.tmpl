@@ -1,4 +1,4 @@
-{{/* run: one run with its live timeline, event log and actions. Data: page with runView. */}}
+{{/* run: one run with its live timeline, agent terminal (operator only), event log and actions. Data: page with runView. */}}
 {{define "run"}}{{$v := .Data}}{{$id := $v.Slot.Ticket.ID}}<nav class="ui-breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Board</a></li><li aria-current="page">{{$id}}</li></ol></nav>
 <header class="ui-page-header">
 <div><h1><span class="ui-mono ui-muted">{{$id}}</span> {{$v.Slot.Ticket.Title}}</h1>
@@ -14,6 +14,10 @@
 {{if and (not $v.HasHistory) (not $v.HistoryErr)}}<p class="ui-muted">Past events are not kept here; new events appear as they happen.</p>{{end}}
 <div data-timeline>{{template "timeline" $v.Timeline}}</div>
 </div></section>
+{{if .Operator}}<section class="ui-card" aria-labelledby="term-h"><header class="ui-card-header"><h2 id="term-h">Terminal</h2></header><div class="ui-card-body">
+<pre class="fw-terminal" data-terminal tabindex="0" aria-label="Agent output">{{range $v.Terminal}}<span data-stream="{{.Stream}}">{{.Text}}</span>{{end}}</pre>
+{{if not $v.Terminal}}<p class="ui-muted" data-terminal-empty>{{if $v.Finished}}This run printed no output here.{{else}}Waiting for the agent to print.{{end}}</p>{{end}}
+</div></section>{{end}}
 <div class="fw-log" data-log>{{template "log" $v.Log}}</div>
 </div>
 <aside class="ui-stack fw-run-side" aria-label="Actions">
