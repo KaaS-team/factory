@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -110,4 +111,28 @@ func Plain(text string) string {
 		b = append(b, text[i])
 	}
 	return string(b)
+}
+
+// Relay carries chunks from a runner to the publisher connected after it was built: the
+// dispatcher is made before the core that publishes its output. Send before Connect drops the chunk.
+type Relay struct {
+	mu sync.Mutex
+	to func(api.TicketID, Chunk)
+}
+
+// Connect sets where Send delivers.
+func (r *Relay) Connect(to func(api.TicketID, Chunk)) {
+	r.mu.Lock()
+	r.to = to
+	r.mu.Unlock()
+}
+
+// Send delivers one chunk of a ticket's output to the connected publisher, if any.
+func (r *Relay) Send(id api.TicketID, c Chunk) {
+	r.mu.Lock()
+	to := r.to
+	r.mu.Unlock()
+	if to != nil {
+		to(id, c)
+	}
 }
