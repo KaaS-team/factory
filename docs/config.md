@@ -43,6 +43,14 @@ Keys under `models.` are open: any tier name takes a string.
 | `trust.allow` | list | `[]` | any layer may set it |
 | `learn.sink_command` | string | `""` | org, team, env or flags only; a repo factory.yaml that sets it fails to load |
 | `learn.sink_tool` | string | `""` | any layer may set it |
+| `notify.channels` | list | `[]` | any layer may set it |
+| `notify.approvers` | list | `[]` | org, team, env or flags only; a repo factory.yaml that sets it fails to load |
+| `notify.telegram_chat_id` | string | `""` | any layer may set it |
+| `notify.telegram_api` | string | `""` | any layer may set it |
+| `notify.pagerduty_url` | string | `""` | any layer may set it |
+| `notify.email_smtp` | string | `""` | any layer may set it |
+| `notify.email_from` | string | `""` | any layer may set it |
+| `notify.email_to` | list | `[]` | any layer may set it |
 | `github_app.id` | int | `0` | any layer may set it |
 | `github_app.installation_id` | int | `0` | any layer may set it |
 | `github_app.key_file` | string | `""` | any layer may set it |

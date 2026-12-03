@@ -46,6 +46,20 @@ type Learn struct {
 	SinkTool    string `key:"sink_tool"`
 }
 
+// Notify configures alert and approval channels. A channel is off unless it is listed in Channels.
+// Secrets (webhook URLs, bot tokens, routing keys, signing keys) are read only from environment
+// variables; these keys hold ids, addresses and endpoints that are not secret.
+type Notify struct {
+	Channels       []string `key:"channels"`
+	Approvers      []string `key:"approvers"`
+	TelegramChatID string   `key:"telegram_chat_id"`
+	TelegramAPI    string   `key:"telegram_api"`
+	PagerDutyURL   string   `key:"pagerduty_url"`
+	EmailSMTP      string   `key:"email_smtp"`
+	EmailFrom      string   `key:"email_from"`
+	EmailTo        []string `key:"email_to"`
+}
+
 // GitHubApp names a GitHub App installation the factory acts as. ID zero means no app: a token
 // from the environment is used. KeyFile is a path to the PEM private key, never the key.
 type GitHubApp struct {
@@ -89,6 +103,7 @@ type Config struct {
 	Trust                  Trust             `key:"trust"`
 	GitHubApp              GitHubApp         `key:"github_app"`
 	Learn                  Learn             `key:"learn"`
+	Notify                 Notify            `key:"notify"`
 }
 
 // field finds the struct field a key path names. For "models.<tier>" it returns the map and the tier.

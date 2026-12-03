@@ -114,6 +114,16 @@ func newServe() *cobra.Command {
 			if err != nil {
 				_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "factory serve: lessons PR disabled: %v\n", err)
 			}
+			nt, err := newNotifier(l.Config, cmd.ErrOrStderr(), os.Getenv)
+			if err != nil {
+				return err
+			}
+			if nt != nil {
+				if err := nt.watch(ctx, c, l.Config.PollInterval); err != nil {
+					return err
+				}
+				wrap = nt.wrap(wrap)
+			}
 			opts := serve.Options{Interval: l.Config.PollInterval, Wrap: wrap, Schedule: sched, ApprovePlan: approvePlan, Learn: lt}
 			if err := eeServe(ctx, &opts); err != nil {
 				return err
