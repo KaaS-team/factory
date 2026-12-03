@@ -16,13 +16,14 @@ const module = "github.com/KaaS-team/factory/"
 
 // testOnly packages hold tests or test fakes. No command imports them by design.
 var testOnly = map[string]string{
-	"internal/api/porttest":      "fake ports used by cmd/factory tests",
-	"internal/conformance":       "Symphony spec matrix, tests only",
-	"internal/e2e":               "whole-loop test, tests only",
-	"internal/e2e/enterprise":    "enterprise end-to-end test, tests only",
-	"internal/provenance":        "checks THIRD_PARTY_NOTICES.md in a test",
-	"internal/store/conformance": "suite that internal/store/crypt tests run",
-	"internal/template":          "skills test only, no non-test code",
+	"internal/api/porttest":        "fake ports used by cmd/factory tests",
+	"internal/conformance":         "Symphony spec matrix, tests only",
+	"internal/e2e":                 "whole-loop test, tests only",
+	"internal/e2e/enterprise":      "enterprise end-to-end test, tests only",
+	"internal/provenance":          "checks THIRD_PARTY_NOTICES.md in a test",
+	"internal/store/conformance":   "suite that internal/store/crypt tests run",
+	"internal/template":            "skills test only, no non-test code",
+	"internal/tracker/trackertest": "conformance suite every tracker adapter's tests run",
 }
 
 // pendingWiring packages are finished but no command calls them yet. Each needs a wiring ticket.
@@ -35,10 +36,13 @@ var pendingWiring = map[string]string{
 	"internal/eval/replay":      "recorded eval replay: wire into `factory eval`",
 	"internal/gate/lintdelta":   "lint-delta edit gate: wire into the build gate",
 	"internal/graph/scanedit":   "scan and edit workflow: wire into `factory workflow`",
+	"internal/merge":            "merge modes, autopilot and hard limits (G6): wire into the merge queue runner",
 	"internal/observe/sampling": "trace sampling and OTLP usage mapping: wire into the observer",
 	"internal/packs/astgrep":    "ast-grep pack: wire into `factory pack`",
 	"internal/packs/depup":      "dependency-update tickets: wire into the cron scheduler",
 	"internal/scan":             "threat scan for proposals (G10): reached through internal/apply once that is wired",
+	"internal/queue":            "speculative batch round and post-merge revert watch (G6): wire into `factory merge`",
+	"internal/schedule":         "folder-overlap ticket order (G6): wire into the planner's pick step",
 	"internal/store/crypt":      "encrypted checkpoint store: wire into the store open path",
 	"internal/tracker/safeout":  "agent write path: wire into the tracker apply stage",
 	"pkg/agentrun":              "public dispatcher surface for other KaaS modules: re-export, keep",

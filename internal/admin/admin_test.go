@@ -19,6 +19,7 @@ import (
 	"github.com/BurntSushi/toml"
 	"github.com/KaaS-team/factory/ee/contract"
 	"github.com/KaaS-team/factory/ee/policy"
+	"github.com/KaaS-team/factory/internal/dispatch/broker"
 )
 
 // validForm is a request body each POST route accepts from an owner, so the walk below reaches
@@ -318,6 +319,46 @@ func TestHealthOf(t *testing.T) {
 		{time.Second, true, Draining}, {4 * ttl, true, Lost}} {
 		if got := HealthOf(WorkerInfo{LastSeen: now.Add(-tc.age), Draining: tc.drain}, now, ttl); got != tc.want {
 			t.Errorf("age %v drain %v: %s, want %s", tc.age, tc.drain, got, tc.want)
+		}
+	}
+}
+
+// TestFromLeaserListsAndDrains: the console reads the broker's live registry, with the job each
+// worker holds, and a drain reaches the leaser so the worker gets no new lease.
+func TestFromLeaserListsAndDrains(t *testing.T) {
+	l := broker.NewLeaser(broker.LeaserOptions{TTL: time.Minute})
+	a := l.Register("linux", map[string]string{"os": "linux"}, []string{"docker"})
+	b := l.Register("gpu", nil, nil)
+	if _, err := l.Submit(broker.Job{ID: "job-1", Selector: map[string]string{"pool": "linux"}}); err != nil {
+		t.Fatal(err)
+	}
+	if ls, err := l.TryLease(a.ID); err != nil || ls == nil {
+		t.Fatalf("lease: %v %v", ls, err)
+	}
+	w := FromLeaser(l)
+	got := w.List()
+	if len(got) != 2 || w.TTL() != time.Minute {
+		t.Fatalf("workers %+v ttl %v", got, w.TTL())
+	}
+	byID := map[string]WorkerInfo{got[0].ID: got[0], got[1].ID: got[1]}
+	if wa := byID[a.ID]; wa.Pool != "linux" || wa.Job != "job-1" || wa.Labels["os"] != "linux" || wa.LastSeen.IsZero() {
+		t.Fatalf("worker a %+v", wa)
+	}
+	if wb := byID[b.ID]; wb.Job != "" || wb.Draining {
+		t.Fatalf("worker b %+v", wb)
+	}
+	if err := w.Drain(b.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := l.Submit(broker.Job{ID: "job-2"}); err != nil {
+		t.Fatal(err)
+	}
+	if ls, _ := l.TryLease(b.ID); ls != nil {
+		t.Fatal("a drained worker got a lease")
+	}
+	for _, wk := range w.List() {
+		if wk.ID == b.ID && !wk.Draining {
+			t.Fatal("the drain does not show")
 		}
 	}
 }
