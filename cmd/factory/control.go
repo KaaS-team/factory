@@ -35,7 +35,9 @@ import (
 	"github.com/KaaS-team/factory/internal/reconcile"
 	"github.com/KaaS-team/factory/internal/reconcile/eventlog"
 	"github.com/KaaS-team/factory/internal/store"
+	"github.com/KaaS-team/factory/internal/tracker/azure"
 	"github.com/KaaS-team/factory/internal/tracker/github"
+	"github.com/KaaS-team/factory/internal/tracker/gitlab"
 	"github.com/KaaS-team/factory/internal/tracker/jira"
 	"github.com/KaaS-team/factory/internal/tracker/linear"
 	"github.com/KaaS-team/factory/pkg/sandbox"
@@ -76,6 +78,10 @@ const (
 	envLinearURL     = "LINEAR_API_URL"
 	envJiraToken     = "JIRA_API_TOKEN"
 	envJiraURL       = "JIRA_URL"
+	envGitLabToken   = "GITLAB_TOKEN"
+	envGitLabURL     = "GITLAB_URL"
+	envAzureToken    = "AZURE_DEVOPS_TOKEN"
+	envAzureOrgURL   = "AZURE_DEVOPS_ORG_URL"
 	envRoutinesToken = "CLAUDE_ROUTINES_TOKEN"
 	envRoutinesURL   = "CLAUDE_ROUTINES_URL"
 	envRoutine       = "CLAUDE_ROUTINE_ID"
@@ -101,6 +107,12 @@ var trackers = map[string]func(config.Config) (api.Tracker, error){
 	},
 	"jira": func(c config.Config) (api.Tracker, error) {
 		return jira.New(jira.Config{BaseURL: os.Getenv(envJiraURL), Project: c.Repo, TokenEnv: envJiraToken, ReadyLabel: readyLabel})
+	},
+	"gitlab": func(c config.Config) (api.Tracker, error) {
+		return gitlab.New(gitlab.Config{BaseURL: os.Getenv(envGitLabURL), Project: c.Repo, TokenEnv: envGitLabToken, ReadyLabel: readyLabel})
+	},
+	"azure": func(c config.Config) (api.Tracker, error) {
+		return azure.New(azure.Config{OrgURL: os.Getenv(envAzureOrgURL), Project: c.Repo, TokenEnv: envAzureToken, ReadyTag: readyLabel})
 	},
 }
 
