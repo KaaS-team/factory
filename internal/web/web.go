@@ -56,6 +56,16 @@ type Options struct {
 	Org string
 	// Operator shows usage, budget and dispatcher detail. False by default; customers never see them.
 	Operator bool
+	// SSO, when set with Identity, accepts the session cookie the enterprise single sign-on sets
+	// and links its sign-in from /signin.
+	SSO *SSO
+}
+
+// SSO is the enterprise single sign-on as the app sees it: a cookie another handler sets.
+type SSO struct {
+	Cookie string                  // the session cookie the sign-in sets
+	Kind   contract.CredentialKind // what Identity is told the cookie's value is
+	Login  string                  // the path that starts sign-in
 }
 
 type server struct {
@@ -69,6 +79,9 @@ type server struct {
 func Handler(ctl api.Control, opts Options) http.Handler {
 	if opts.Identity != nil && (opts.Authorizer == nil || opts.Org == "") {
 		panic("web: an Identity needs an Authorizer and an Org")
+	}
+	if opts.SSO != nil && (opts.Identity == nil || opts.SSO.Cookie == "" || opts.SSO.Kind == "" || !strings.HasPrefix(opts.SSO.Login, "/")) {
+		panic("web: SSO needs an Identity, a cookie, a credential kind and a sign-in path")
 	}
 	if opts.Identity == nil && opts.Org == "" {
 		opts.Org = LocalOrg
@@ -148,20 +161,31 @@ func (s *server) authenticate(r *http.Request) (contract.Principal, error) {
 	if s.opts.Identity == nil {
 		return localPrincipal, nil
 	}
+	kind := contract.CredAPIToken
 	tok, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 	if !ok {
 		if c, err := r.Cookie(tokenCookie); err == nil {
 			tok = c.Value
+		} else if c, err := s.ssoCookie(r); err == nil {
+			tok, kind = c.Value, s.opts.SSO.Kind
 		}
 	}
 	if tok == "" {
 		return contract.Principal{}, errSignIn
 	}
-	p, err := s.opts.Identity.Authenticate(r.Context(), contract.Credential{Kind: contract.CredAPIToken, Value: tok})
+	p, err := s.opts.Identity.Authenticate(r.Context(), contract.Credential{Kind: kind, Value: tok})
 	if err != nil || p.Disabled {
 		return contract.Principal{}, errSignIn
 	}
 	return p, nil
+}
+
+// ssoCookie is the single sign-on session cookie, when SSO is on and the browser sent one.
+func (s *server) ssoCookie(r *http.Request) (*http.Cookie, error) {
+	if s.opts.SSO == nil {
+		return nil, http.ErrNoCookie
+	}
+	return r.Cookie(s.opts.SSO.Cookie)
 }
 
 // can answers whether p may take a on repo. In local mode reads are always allowed and writes

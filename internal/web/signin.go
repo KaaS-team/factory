@@ -27,13 +27,27 @@ func (s *server) signinForm(w http.ResponseWriter, r *http.Request, next, msg st
 	}
 }
 
+// signinData is the sign-in screen: the token form and, with SSO on, the link that starts it.
+type signinData struct {
+	Form ui.Form
+	SSO  *ui.Button
+}
+
+func (s *server) signinView(w http.ResponseWriter, r *http.Request, next, msg string) signinData {
+	d := signinData{Form: s.signinForm(w, r, next, msg)}
+	if s.opts.SSO != nil {
+		d.SSO = &ui.Button{Label: "Sign in with your company account", Href: s.opts.SSO.Login, Variant: "primary"}
+	}
+	return d
+}
+
 func (s *server) signinPage(w http.ResponseWriter, r *http.Request) {
 	if s.opts.Identity == nil {
 		http.Redirect(w, r, "/", http.StatusSeeOther)
 		return
 	}
 	next := safeNext(r.URL.Query().Get("next"))
-	s.render(w, r, http.StatusOK, "signin", page{Title: "Sign in", Nav: "signin", Data: s.signinForm(w, r, next, "")})
+	s.render(w, r, http.StatusOK, "signin", page{Title: "Sign in", Nav: "signin", Data: s.signinView(w, r, next, "")})
 }
 
 func (s *server) signin(w http.ResponseWriter, r *http.Request) {
@@ -43,13 +57,13 @@ func (s *server) signin(w http.ResponseWriter, r *http.Request) {
 	}
 	next := safeNext(r.URL.Query().Get("next"))
 	if !s.csrfOK(r) {
-		s.render(w, r, http.StatusForbidden, "signin", page{Title: "Sign in", Nav: "signin", Data: s.signinForm(w, r, next, "This form expired. Try again.")})
+		s.render(w, r, http.StatusForbidden, "signin", page{Title: "Sign in", Nav: "signin", Data: s.signinView(w, r, next, "This form expired. Try again.")})
 		return
 	}
 	tok := r.PostFormValue("token")
 	p, err := s.opts.Identity.Authenticate(r.Context(), contract.Credential{Kind: contract.CredAPIToken, Value: tok})
 	if tok == "" || err != nil || p.Disabled {
-		s.render(w, r, http.StatusUnauthorized, "signin", page{Title: "Sign in", Nav: "signin", Data: s.signinForm(w, r, next, "That token did not work. Check it and try again.")})
+		s.render(w, r, http.StatusUnauthorized, "signin", page{Title: "Sign in", Nav: "signin", Data: s.signinView(w, r, next, "That token did not work. Check it and try again.")})
 		return
 	}
 	http.SetCookie(w, &http.Cookie{Name: tokenCookie, Value: tok, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode, Secure: r.TLS != nil})
@@ -62,5 +76,8 @@ func (s *server) signout(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.SetCookie(w, &http.Cookie{Name: tokenCookie, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteStrictMode})
+	if s.opts.SSO != nil {
+		http.SetCookie(w, &http.Cookie{Name: s.opts.SSO.Cookie, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteLaxMode})
+	}
 	http.Redirect(w, r, "/signin", http.StatusSeeOther)
 }
