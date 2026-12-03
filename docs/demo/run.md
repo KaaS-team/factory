@@ -15,14 +15,14 @@ Two slots. Each ticket is dispatched, pushes a branch with a report, gets a PR, 
 lands. Its lease ref is released at the end. Time is removed so the stream is stable.
 
 ```json
-{"v":1,"time":"0001-01-01T00:00:00Z","kind":"dispatched","ticket":"t1","data":{"attempt":1,"session":"factory-t1-a1"}}
-{"v":1,"time":"0001-01-01T00:00:00Z","kind":"pushed","ticket":"t1","data":{"attempt":1,"branch":"factory/t1-a1"}}
-{"v":1,"time":"0001-01-01T00:00:00Z","kind":"queued","ticket":"t1","data":{"pr":101}}
-{"v":1,"time":"0001-01-01T00:00:00Z","kind":"merged","ticket":"t1","data":{"pr":101}}
-{"v":1,"time":"0001-01-01T00:00:00Z","kind":"dispatched","ticket":"t2","data":{"attempt":1,"session":"factory-t2-a1"}}
-{"v":1,"time":"0001-01-01T00:00:00Z","kind":"pushed","ticket":"t2","data":{"attempt":1,"branch":"factory/t2-a1"}}
-{"v":1,"time":"0001-01-01T00:00:00Z","kind":"queued","ticket":"t2","data":{"pr":102}}
-{"v":1,"time":"0001-01-01T00:00:00Z","kind":"merged","ticket":"t2","data":{"pr":102}}
+{"v":2,"time":"0001-01-01T00:00:00Z","kind":"dispatched","ticket":"t1","data":{"attempt":1,"session":"factory-t1-a1"}}
+{"v":2,"time":"0001-01-01T00:00:00Z","kind":"pushed","ticket":"t1","data":{"attempt":1,"branch":"factory/t1-a1"}}
+{"v":2,"time":"0001-01-01T00:00:00Z","kind":"queued","ticket":"t1","data":{"pr":101}}
+{"v":2,"time":"0001-01-01T00:00:00Z","kind":"merged","ticket":"t1","data":{"pr":101}}
+{"v":2,"time":"0001-01-01T00:00:00Z","kind":"dispatched","ticket":"t2","data":{"attempt":1,"session":"factory-t2-a1"}}
+{"v":2,"time":"0001-01-01T00:00:00Z","kind":"pushed","ticket":"t2","data":{"attempt":1,"branch":"factory/t2-a1"}}
+{"v":2,"time":"0001-01-01T00:00:00Z","kind":"queued","ticket":"t2","data":{"pr":102}}
+{"v":2,"time":"0001-01-01T00:00:00Z","kind":"merged","ticket":"t2","data":{"pr":102}}
 ```
 
 ## A stalled session
@@ -32,13 +32,13 @@ The session for ticket `slow` never pushes. After `stall_after` the loop sends o
 backoff (the `retried` event). Attempt 2 pushes and gets its PR.
 
 ```json
-{"v":1,"time":"0001-01-01T00:00:00Z","kind":"dispatched","ticket":"slow","data":{"attempt":1,"session":"factory-slow-a1"}}
-{"v":1,"time":"0001-01-01T00:00:00Z","kind":"stalled","ticket":"slow","data":{"message":"No push seen for a while. Commit and push what you have, then continue, or say what blocks you."}}
-{"v":1,"time":"0001-01-01T00:00:00Z","kind":"retried","ticket":"slow","data":{"attempt":2}}
-{"v":1,"time":"0001-01-01T00:00:00Z","kind":"dispatched","ticket":"slow","data":{"attempt":2,"session":"factory-slow-a2"}}
-{"v":1,"time":"0001-01-01T00:00:00Z","kind":"pushed","ticket":"slow","data":{"attempt":2,"branch":"factory/slow-a2"}}
-{"v":1,"time":"0001-01-01T00:00:00Z","kind":"queued","ticket":"slow","data":{"pr":101}}
-{"v":1,"time":"0001-01-01T00:00:00Z","kind":"merged","ticket":"slow","data":{"pr":101}}
+{"v":2,"time":"0001-01-01T00:00:00Z","kind":"dispatched","ticket":"slow","data":{"attempt":1,"session":"factory-slow-a1"}}
+{"v":2,"time":"0001-01-01T00:00:00Z","kind":"stalled","ticket":"slow","data":{"message":"No push seen for a while. Commit and push what you have, then continue, or say what blocks you."}}
+{"v":2,"time":"0001-01-01T00:00:00Z","kind":"retried","ticket":"slow","data":{"attempt":2}}
+{"v":2,"time":"0001-01-01T00:00:00Z","kind":"dispatched","ticket":"slow","data":{"attempt":2,"session":"factory-slow-a2"}}
+{"v":2,"time":"0001-01-01T00:00:00Z","kind":"pushed","ticket":"slow","data":{"attempt":2,"branch":"factory/slow-a2"}}
+{"v":2,"time":"0001-01-01T00:00:00Z","kind":"queued","ticket":"slow","data":{"pr":101}}
+{"v":2,"time":"0001-01-01T00:00:00Z","kind":"merged","ticket":"slow","data":{"pr":101}}
 ```
 
 ## Notes
