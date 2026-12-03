@@ -23,6 +23,52 @@ type PRParts struct {
 	RunDetails string
 	// Footer is the configured footer line; empty gives brand.DefaultFooter. Every body ends with it.
 	Footer string
+	// Evidence and NotVerified are rendered by RenderEvidence; empty leaves both sections out.
+	Evidence    string
+	NotVerified string
+}
+
+// Gate is one gate the verify stage ran on the tree, with the output it printed.
+type Gate struct {
+	Name   string `json:"name"`
+	Output string `json:"output"`
+}
+
+// Criterion is one acceptance line of the verdict: pass, fail or unverified, with the gap when not pass.
+type Criterion struct {
+	ID     string `json:"id"`
+	Status string `json:"status"`
+	Gap    string `json:"gap"`
+}
+
+// RenderEvidence builds the "## Evidence" section (each gate with its output) and the
+// "## Not verified" section (each criterion that did not pass, or a missing gate record). The PR
+// never claims a check it has no output for: no gates means Not verified says so.
+func RenderEvidence(gates []Gate, criteria []Criterion) (evidence, notVerified string) {
+	var not []string
+	if len(gates) == 0 {
+		not = append(not, "- No gate output was recorded for this run.")
+	} else {
+		lines := []string{"## Evidence"}
+		for _, g := range gates {
+			lines = append(lines, "", "`"+g.Name+"`", "", "```", strings.TrimSpace(g.Output), "```")
+		}
+		evidence = strings.Join(lines, "\n")
+	}
+	for _, c := range criteria {
+		if c.Status == "pass" {
+			continue
+		}
+		line := "- " + c.ID + ": " + orDefault(c.Status, "unverified")
+		if g := strings.TrimSpace(c.Gap); g != "" {
+			line += ", " + g
+		}
+		not = append(not, line)
+	}
+	if len(not) == 0 {
+		not = append(not, "- Nothing: every gate above ran and every acceptance line passed.")
+	}
+	return evidence, "## Not verified\n\n" + strings.Join(not, "\n")
 }
 
 // IssueRef names a GitHub issue so the PR body links to it.
@@ -67,7 +113,7 @@ func orDefault(s, d string) string {
 	return s
 }
 
-// RenderPRBody assembles the PR body: What changed, the pr stage's text, Acceptance, the closing
+// RenderPRBody assembles the PR body: What changed, the pr stage's text, Acceptance, Evidence, Not verified, the closing
 // line and the pointer to the run-details comment. Redact runs first so no model name, token count,
 // cost or claude.ai link reaches the PR, then the one brand footer ends the body (#210).
 func RenderPRBody(body string, p PRParts) string {
@@ -76,6 +122,11 @@ func RenderPRBody(body string, p PRParts) string {
 	}
 	if p.Acceptance != "" {
 		body += "\n\n" + p.Acceptance
+	}
+	for _, sec := range []string{p.Evidence, p.NotVerified} {
+		if sec != "" {
+			body += "\n\n" + sec
+		}
 	}
 	if p.Closes != "" {
 		body += "\n\n" + p.Closes

@@ -1,0 +1,20 @@
+## What changed
+
+g
+
+the body
+
+## Acceptance
+
+- [x] one
+
+## Not verified
+
+- No gate output was recorded for this run.
+
+Closes #4
+
+The receipt is in the run-details comment on #12.
+
+---
+Shipped with [KaaS Factory](https://kaas.team)
