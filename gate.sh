@@ -4,7 +4,7 @@
 set -eu
 cd "$(dirname "$0")"
 
-STEPS="fmt vet lint test build ratchet cidrift"
+STEPS="fmt vet lint test build ratchet cidrift affected"
 
 pin() { sed -n "s/^$1 := \"\\(.*\\)\"\$/\\1/p" justfile; }
 
@@ -35,5 +35,6 @@ step_test() {
 step_build() { CGO_ENABLED=0 go build -o dist/factory ./cmd/factory; }
 step_ratchet() { go run ./tools/ratchet; }
 step_cidrift() { go run ./tools/cidrift; }
+step_affected() { python3 scripts/kaas/check-affected.py --audit; }
 
 for s in ${1:-$STEPS}; do "step_$s"; done

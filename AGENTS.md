@@ -5,7 +5,7 @@ merge queue. Go v9. The TypeScript line is deleted; tag `ts-final` holds it.
 
 ## Gate
 
-`just check` is the gate: gofmt, vet, golangci-lint, `go test -race`, static build, ratchet, cidrift (reports drift between staged `ci/` workflows and `.github/workflows`; `factory doctor` shows it too). CI and the
+`just check` is the gate: gofmt, vet, golangci-lint, `go test -race`, static build, ratchet, cidrift (reports drift between staged `ci/` workflows and `.github/workflows`; `factory doctor` shows it too), and the impact-map audit (`.agents/repo.json` `impact` must claim every tracked file and gate step). CI and the
 pre-push hook run it. `./gate.sh` does the same without `just`. `just fast` skips race and lint; run it
 before every push. It must end with zero errors and zero warnings.
 

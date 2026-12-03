@@ -18,5 +18,58 @@
   "kitExtras": [
     "scripts/kaas/check-security.py",
     "scripts/kaas/semgrep.yml"
-  ]
+  ],
+  "impact": {
+    "full": [
+      "go.mod",
+      "go.sum",
+      "justfile",
+      "gate.sh",
+      ".golangci.yml",
+      ".agents/**"
+    ],
+    "checks": [
+      {
+        "name": "go",
+        "when": [
+          "**/*.go",
+          ".ratchet.json"
+        ],
+        "run": "./gate.sh 'fmt vet lint build ratchet'",
+        "covers": [
+          "fmt",
+          "vet",
+          "lint",
+          "build",
+          "ratchet"
+        ]
+      },
+      {
+        "name": "test",
+        "when": [
+          "**"
+        ],
+        "run": "./gate.sh test",
+        "covers": [
+          "test"
+        ]
+      },
+      {
+        "name": "cidrift",
+        "when": [
+          "ci/**",
+          ".github/**",
+          "**/*.go"
+        ],
+        "run": "./gate.sh cidrift",
+        "covers": [
+          "cidrift"
+        ]
+      }
+    ],
+    "fullOnly": [
+      "just check"
+    ]
+  },
+  "$impact": "Tests read docs, packs, templates and evals, so every file reaches `test`. check-repo.py cannot read into just recipes, so `just check` is fullOnly and each check names the recipe steps it runs in covers."
 }
