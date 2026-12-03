@@ -4,7 +4,11 @@
 // are ported from the v8 TypeScript runner and keep its wire formats.
 package github
 
-import "github.com/KaaS-team/factory/internal/api"
+import (
+	"maps"
+
+	"github.com/KaaS-team/factory/internal/api"
+)
 
 // Label names, ported from src/labels.ts. They are the only place a factory label is spelled.
 const (
@@ -50,3 +54,7 @@ var phaseLabel = map[api.Phase]string{
 	api.PhaseNeedsHuman: LabelNeedsHuman,
 	api.PhaseCanceled:   "",
 }
+
+// PhaseLabels returns a copy of the phase-to-label map, for trackers that show phases as labels or
+// tags (gitlab, azure), so a board reads the same on every one.
+func PhaseLabels() map[api.Phase]string { return maps.Clone(phaseLabel) }
