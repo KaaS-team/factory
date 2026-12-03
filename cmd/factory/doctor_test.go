@@ -43,6 +43,13 @@ func TestDoctor(t *testing.T) {
 		}
 		return m
 	}
+	with := func(name string) map[string]string {
+		m := map[string]string{name: "exit 0"}
+		for k, v := range all {
+			m[k] = v
+		}
+		return m
+	}
 	ghOut := map[string]string{"git": "exit 0", "gh": "exit 1", "claude": "exit 0", "go": "exit 0"}
 	for _, tc := range []struct {
 		name  string
@@ -58,6 +65,10 @@ func TestDoctor(t *testing.T) {
 		{"claude missing", without("claude"), nil, "fail\tclaude\tclaude not found", true},
 		{"go missing only warns", without("go"), nil, "warn\tgo", false},
 		{"config does not load", all, map[string]string{"FACTORY_SLOTS": "many"}, "fail\tconfig", true},
+		{"agents detected", with("gemini"), nil, "pass\tagents\tinstalled: claude, gemini", false},
+		{"configured agent installed", with("gemini"), map[string]string{"FACTORY_AGENTS": "claude,gemini"}, "pass\tagents", false},
+		{"configured agent missing", all, map[string]string{"FACTORY_AGENTS": "claude,codex"}, "fail\tagents\tinstalled: claude; configured but not on PATH: codex (codex-acp)", true},
+		{"configured agent unknown", all, map[string]string{"FACTORY_AGENTS": "claude,aider"}, "fail\tagents\tinstalled: claude; unknown: aider", true},
 		{"ANTHROPIC_API_KEY set", all, map[string]string{"ANTHROPIC_API_KEY": "x"}, "ANTHROPIC_API_KEY set", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

@@ -1,0 +1,36 @@
+## What changed
+
+g
+
+the body
+
+## Acceptance
+
+- [x] one
+
+## Evidence
+
+`just check`
+
+```
+ok  github.com/x/y 0.3s
+gate: 0 errors, 0 warnings
+```
+
+`revert check`
+
+```
+--- FAIL: TestLease
+```
+
+## Not verified
+
+- AC-2: unverified, needs a browser
+- AC-3: fail
+
+Closes #4
+
+The receipt is in the run-details comment on #12.
+
+---
+Shipped with [KaaS Factory](https://kaas.team)
