@@ -3,7 +3,10 @@
 // per-routine and per-account hourly caps.
 //
 // The reply shape below is this package's assumption; it is not confirmed
-// against the live API. The fire API cannot steer, cancel or report usage.
+// against the live API. Without credentials, POST
+// /v1/claude_code/routines/{id}/fire on the default host answers 401, not 404,
+// so the path exists (checked 2026-12-03, issue #760). The fire API cannot
+// steer, cancel or report usage.
 package fire
 
 import (
