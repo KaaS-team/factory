@@ -10,24 +10,18 @@ import (
 	"github.com/KaaS-team/factory/ee/contract"
 )
 
-// safeNext keeps a post-sign-in redirect on this site: a path, never a scheme or another host.
-// Browsers drop control characters and read a backslash as a slash, so either one anywhere
-// refuses the value, as does anything url.Parse does not read as a bare path under one slash.
+// safeNext keeps a post-sign-in redirect on this site: a bare path under one slash, with no
+// control character or backslash anywhere, since browsers drop the one and read the other as a slash.
 func safeNext(v string) string {
-	if !onePath(v) || strings.ContainsFunc(v, func(c rune) bool { return c < 0x20 || c == 0x7f || c == '\\' }) {
-		return "/"
-	}
 	u, err := url.Parse(v)
-	if err != nil || u.Scheme != "" || u.Host != "" || u.User != nil || u.Opaque != "" || !onePath(u.Path) {
+	bad := strings.ContainsFunc(v, func(c rune) bool { return c < 0x20 || c == 0x7f || c == '\\' })
+	if bad || err != nil || u.Scheme != "" || u.Host != "" || u.User != nil || u.Opaque != "" || !onePath(v) || !onePath(u.Path) {
 		return "/"
 	}
 	return v
 }
 
-// onePath reports whether p starts with exactly one slash.
-func onePath(p string) bool {
-	return strings.HasPrefix(p, "/") && !strings.HasPrefix(p, "//")
-}
+func onePath(p string) bool { return strings.HasPrefix(p, "/") && !strings.HasPrefix(p, "//") }
 
 func (s *server) signinForm(w http.ResponseWriter, r *http.Request, next, msg string) ui.Form {
 	return ui.Form{
