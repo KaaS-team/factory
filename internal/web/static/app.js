@@ -1,5 +1,6 @@
 // Live updates for the fleet app. Pages work without it; it only adds what the stream says.
-// A page marks its stream with data-live. A run page (data-run) appends timeline and log entries;
+// A page marks its stream with data-live. A run page (data-run) appends timeline and log entries,
+// and agent output to its terminal pane (data-terminal);
 // the board and inbox (data-refresh) fetch themselves again and swap the refreshed region in.
 (function () {
   "use strict";
@@ -30,7 +31,23 @@
     return n;
   }
 
+  function appendOutput(out) {
+    var term = document.querySelector("[data-terminal]");
+    if (!term) return;
+    var empty = document.querySelector("[data-terminal-empty]");
+    if (empty) empty.remove();
+    var follow = term.scrollTop + term.clientHeight >= term.scrollHeight - 4;
+    var span = el("span", "", out.text);
+    span.setAttribute("data-stream", out.stream);
+    term.appendChild(span);
+    if (follow) term.scrollTop = term.scrollHeight;
+  }
+
   function appendRun(ev) {
+    if (ev.output) {
+      appendOutput(ev.output);
+      return;
+    }
     var tl = document.querySelector("[data-timeline]");
     if (tl) {
       var ol = tl.querySelector("ol.ui-timeline");
