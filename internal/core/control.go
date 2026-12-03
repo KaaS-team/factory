@@ -12,6 +12,7 @@ import (
 	"github.com/KaaS-team/factory/internal/meter"
 	spendcap "github.com/KaaS-team/factory/internal/meter/cap"
 	"github.com/KaaS-team/factory/internal/reconcile"
+	"github.com/KaaS-team/factory/internal/route"
 )
 
 // Board returns the whole orchestrator state: claimed tickets, ready ones and the merge queue.
@@ -84,11 +85,11 @@ func (c *Core) start(ctx context.Context, t api.Ticket, attempt int) (api.Sessio
 	if err != nil {
 		return api.Session{}, err
 	}
-	s, err := c.d.Dispatcher.Dispatch(ctx, api.Brief{
+	s, err := c.d.Dispatcher.Dispatch(ctx, c.route(api.Brief{
 		Ticket: t.ID, Attempt: attempt, Name: name,
 		Text: text, Repo: t.Repo, Base: c.cfg.Reconcile.Base,
 		Branch: fmt.Sprintf("factory/%s-a%d", t.ID, attempt), Workflow: t.Workflow, Budget: c.cfg.Budget,
-	})
+	}, t))
 	if err != nil {
 		return s, err
 	}
@@ -99,6 +100,15 @@ func (c *Core) start(ctx context.Context, t api.Ticket, attempt int) (api.Sessio
 	c.report(c.d.Tracker.SetPhase(ctx, t.ID, api.PhaseRunning))
 	delete(c.parked, t.ID)
 	return s, nil
+}
+
+// route sets the brief's model from the ticket's size when Config.RouteBySize is on. A model the
+// brief already has (a workflow tier) is kept.
+func (c *Core) route(b api.Brief, t api.Ticket) api.Brief {
+	if !c.cfg.RouteBySize {
+		return b
+	}
+	return route.Brief(b, t)
 }
 
 // Dispatch starts attempt 1 of a ticket now, whatever the slot count.

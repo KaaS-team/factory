@@ -969,6 +969,7 @@ Usage:
 Flags:
       --base string        ref the prompt's diff starts from (empty: only the uncommitted changes)
   -h, --help               help for review
+      --second             also review each check with a fresh session of an installed agent from another model family
       --timeout duration   limit per check (default 10m0s)
 
 === factory review-dismiss

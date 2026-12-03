@@ -501,9 +501,10 @@ func openStore() (*store.Store, error) {
 
 func coreConfig(c config.Config) core.Config {
 	return core.Config{
-		Reconcile: reconcile.Config{Tick: c.PollInterval, StallAfter: c.StallAfter, MaxAttempts: c.MaxRetries, MaxConcurrent: c.Slots, Base: c.Base},
-		Team:      c.Repo,
-		Budget:    api.Budget{USD: c.Budgets.Ticket},
+		Reconcile:   reconcile.Config{Tick: c.PollInterval, StallAfter: c.StallAfter, MaxAttempts: c.MaxRetries, MaxConcurrent: c.Slots, Base: c.Base},
+		Team:        c.Repo,
+		Budget:      api.Budget{USD: c.Budgets.Ticket},
+		RouteBySize: c.RouteBySize,
 	}
 }
 

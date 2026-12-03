@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"github.com/KaaS-team/factory/internal/mcp"
 	"math"
 	"os"
@@ -372,6 +373,65 @@ func TestRecordedPricesUnreportedUsage(t *testing.T) {
 		u, err := r.Usage(ctx, s)
 		if err != nil || math.Abs(u.CostUSD-tc.want) > 1e-9 {
 			t.Errorf("ticket %s: cost = %v (err %v), want %v", tc.ticket, u.CostUSD, err, tc.want)
+		}
+	}
+}
+
+// briefRecorder keeps every brief a real core sends its dispatcher.
+type briefRecorder struct {
+	*porttest.Dispatcher
+	mu     sync.Mutex
+	briefs []api.Brief
+}
+
+func (r *briefRecorder) Dispatch(ctx context.Context, b api.Brief) (api.Session, error) {
+	r.mu.Lock()
+	r.briefs = append(r.briefs, b)
+	r.mu.Unlock()
+	return r.Dispatcher.Dispatch(ctx, b)
+}
+
+// TestDispatchRoutesBySize: `factory dispatch` with route_by_size on sends a large ticket to the
+// large model and a small one to the small model; with the key off the brief has no model.
+func TestDispatchRoutesBySize(t *testing.T) {
+	big := make([]string, 9)
+	for i := range big {
+		big[i] = fmt.Sprintf("f%d.go", i)
+	}
+	for _, tc := range []struct {
+		cfg   string
+		files []string
+		want  string
+	}{
+		{`{"repo":"a/b","route_by_size":true}`, big, "opus"},
+		{`{"repo":"a/b","route_by_size":true}`, []string{"a.go"}, "sonnet"},
+		{`{"repo":"a/b"}`, big, ""},
+	} {
+		dir := t.TempDir()
+		t.Chdir(dir)
+		if err := os.MkdirAll(".factory", 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(".factory/config.json", []byte(tc.cfg), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		disp := &briefRecorder{Dispatcher: porttest.NewDispatcher(1)}
+		trk := porttest.NewTracker(api.Ticket{ID: "1", Title: "one", Body: "## Acceptance\n- AC-1: it works\n", Repo: "a/b", Files: tc.files})
+		old := newDeps
+		newDeps = func(config.Config) (core.Deps, error) {
+			return core.Deps{Tracker: trk, Dispatcher: disp, Observer: porttest.NewObserver(), Store: nopStore{},
+				Meter: meter.New(meter.Budgets{}, time.Now), Queue: notConfiguredQueue{}}, nil
+		}
+		root := newRoot()
+		root.SetOut(&bytes.Buffer{})
+		root.SetArgs([]string{"dispatch", "1"})
+		err := root.Execute()
+		newDeps = old
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(disp.briefs) != 1 || disp.briefs[0].Model != tc.want {
+			t.Fatalf("%s files %d: briefs %+v, want model %q", tc.cfg, len(tc.files), disp.briefs, tc.want)
 		}
 	}
 }

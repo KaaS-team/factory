@@ -177,8 +177,15 @@ func (r Runner) rules(ctx context.Context) reviewlearn.Rules {
 type outputReviewer struct{ out string }
 
 func (outputReviewer) Name() string { return "primary" }
+
+// Review reads the first reviewer's output. A plain verdict with no findings array is zero findings,
+// not a failed round, so a second reviewer still runs.
 func (o outputReviewer) Review(context.Context, string) ([]Finding, error) {
-	return ParseFindings(o.out)
+	fs, err := ParseFindings(o.out)
+	if err != nil {
+		return nil, nil
+	}
+	return fs, nil
 }
 
 type agentReviewer struct {

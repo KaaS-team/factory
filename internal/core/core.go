@@ -75,6 +75,7 @@ type Config struct {
 	Budget      api.Budget // per-ticket cap shown on the board
 	SessionCap  float64    // USD a ticket may spend before a new dispatch is refused; 0 is no cap
 	EventBuffer int        // events a subscriber may fall behind by before it is dropped (64)
+	RouteBySize bool       // pick a brief's model from the ticket's size when nothing else set one
 }
 
 // Core implements api.Control.
