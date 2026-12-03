@@ -37,7 +37,7 @@ func TestEveryPortWriteIsKnown(t *testing.T) {
 }
 
 func TestEveryTrackerWriteRecords(t *testing.T) {
-	for _, dir := range []string{"../tracker/github", "../tracker/jira", "../tracker/linear", "../tracker/gitlab", "../tracker/azure"} {
+	for _, dir := range []string{"../tracker/github", "../tracker/jira", "../tracker/linear", "../tracker/gitlab", "../tracker/azure", "../tracker/plane", "../tracker/asana", "../tracker/clickup"} {
 		fset := token.NewFileSet()
 		ents, err := os.ReadDir(dir)
 		if err != nil {

@@ -1,0 +1,12 @@
+{
+  "next_cursor": "100:1:0",
+  "prev_cursor": "100:-1:1",
+  "next_page_results": false,
+  "prev_page_results": false,
+  "count": 2,
+  "total_pages": 1,
+  "results": [
+    {"id": "11111111-0000-4000-8000-000000000001", "name": "bug", "color": "#e5484d", "parent": null, "sort_order": 65535},
+    {"id": "11111111-0000-4000-8000-000000000002", "name": "factory:ready", "color": "#3e63dd", "parent": null, "sort_order": 131071}
+  ]
+}
