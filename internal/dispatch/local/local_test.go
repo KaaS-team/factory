@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -161,13 +162,36 @@ func TestDispatchSameKeyStartsOneProcess(t *testing.T) {
 	}
 }
 
+// alive reports whether pid is a running process. Only a missing /proc entry or the zombie state
+// count as gone: any other read error (a busy CI host can fail an open with EMFILE or ENOMEM) says
+// nothing about the process, so it counts as alive and the caller polls again. Reading an error as
+// "gone" let a grandchild that was still dying pass one poll and fail the next.
 func alive(pid int) bool {
 	b, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/stat")
-	if err != nil {
+	if errors.Is(err, fs.ErrNotExist) {
 		return false
 	}
+	if err != nil {
+		return true
+	}
 	s := string(b)
-	return s[strings.LastIndexByte(s, ')')+2] != 'Z'
+	i := strings.LastIndexByte(s, ')')
+	if i < 0 || i+2 >= len(s) {
+		return true
+	}
+	return s[i+2] != 'Z'
+}
+
+// gone polls until pid is gone, for up to two seconds, and then insists on it twice in a row.
+func gone(pid int) bool {
+	for i := 0; i < 100 && alive(pid); i++ {
+		time.Sleep(20 * time.Millisecond)
+	}
+	time.Sleep(5 * time.Millisecond)
+	if alive(pid) {
+		return false
+	}
+	return !alive(pid)
 }
 
 // Acceptance: cancel kills the whole process group, not just the child.
@@ -194,13 +218,10 @@ func TestCancelKillsTheWholeProcessGroup(t *testing.T) {
 	if err := d.Cancel(context.Background(), s); err != nil {
 		t.Fatal(err)
 	}
-	for i := 0; i < 100 && (alive(gc) || alive(child)); i++ {
-		time.Sleep(20 * time.Millisecond)
-	}
-	if alive(child) {
+	if !gone(child) {
 		t.Error("child survived cancel")
 	}
-	if alive(gc) {
+	if !gone(gc) {
 		_ = exec.Command("kill", "-9", strconv.Itoa(gc)).Run()
 		t.Error("grandchild survived cancel")
 	}
@@ -231,10 +252,8 @@ func TestCancellingTheBaseContextKillsRuns(t *testing.T) {
 	wctx, wc := context.WithTimeout(context.Background(), 5*time.Second)
 	defer wc()
 	_ = d.Wait(wctx, s)
-	for i := 0; i < 100 && alive(gc); i++ {
-		time.Sleep(20 * time.Millisecond)
-	}
-	if alive(gc) {
+	if !gone(gc) {
+		_ = exec.Command("kill", "-9", strconv.Itoa(gc)).Run()
 		t.Error("grandchild survived the base context")
 	}
 }
