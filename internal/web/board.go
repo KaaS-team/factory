@@ -10,6 +10,7 @@ import (
 
 	"github.com/KaaS-team/factory/ee/contract"
 	"github.com/KaaS-team/factory/internal/api"
+	"github.com/KaaS-team/factory/internal/attention"
 	"github.com/KaaS-team/factory/internal/plan"
 )
 
@@ -66,6 +67,7 @@ type card struct {
 	Since    string // last push, or empty
 	Sub      string // repo, attempt and last push on one line
 	QueuePos int    // 1-based place in the merge queue, 0 when not queued
+	Badges   []ui.Chip
 	Usage    api.Usage
 }
 
@@ -79,6 +81,7 @@ type boardView struct {
 	Columns []boardColumn
 	Waves   int
 	Total   int
+	List    bool // ?view=list: one row per run instead of columns
 	Error   string
 }
 
@@ -168,6 +171,9 @@ func buildBoard(b api.Board, operator bool) boardView {
 		if operator {
 			c.Usage = sl.Usage
 		}
+		if !sl.LastPush.IsZero() {
+			c.Badges = append(c.Badges, ui.Chip{Label: "Pushed", Status: ui.StatusPass})
+		}
 		c.Sub = subline(c)
 		byPhase[sl.Phase] = append(byPhase[sl.Phase], c)
 	}
@@ -239,13 +245,37 @@ func queueRank(c card) int {
 	return c.QueuePos
 }
 
+// withEvidence adds a badge to each card for every open attention item on its ticket, so the board
+// shows what proof is missing or waiting without opening the inbox.
+func withEvidence(v boardView, items []attention.Item) boardView {
+	open := map[string][]attention.Kind{}
+	for _, it := range items {
+		open[it.Ticket] = append(open[it.Ticket], it.Kind)
+	}
+	for i := range v.Columns {
+		for j := range v.Columns[i].Cards {
+			c := &v.Columns[i].Cards[j]
+			for _, k := range open[string(c.ID)] {
+				c.Badges = append(c.Badges, ui.Chip{Label: kindBadge[k], Status: kindStatus(k)})
+			}
+		}
+	}
+	return v
+}
+
 func (s *server) board(w http.ResponseWriter, r *http.Request) {
+	list := r.URL.Query().Get("view") == "list"
 	b, err := s.ctl.Board(r.Context())
 	if err != nil {
-		s.render(w, r, http.StatusBadGateway, "board", page{Title: "Board", Nav: "board", Data: boardView{Error: "The board could not be loaded. It refreshes on its own when the factory answers."}})
+		s.render(w, r, http.StatusBadGateway, "board", page{Title: "Board", Nav: "board", Data: boardView{List: list, Error: "The board could not be loaded. It refreshes on its own when the factory answers."}})
 		return
 	}
-	s.render(w, r, http.StatusOK, "board", page{Title: "Board", Nav: "board", Data: buildBoard(s.visible(r, b), s.opts.Operator)})
+	v := buildBoard(s.visible(r, b), s.opts.Operator)
+	v.List = list
+	if items, _, err := s.openItems(r); err == nil {
+		v = withEvidence(v, items)
+	}
+	s.render(w, r, http.StatusOK, "board", page{Title: "Board", Nav: "board", Data: v})
 }
 
 // legacyTicket keeps old /ticket/<id> links working.
