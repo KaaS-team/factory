@@ -55,7 +55,7 @@ func runChecks() []checkRow {
 		if r, ok := dispatcherCheck(l.Config.Dispatcher); ok {
 			rows = append(rows, r)
 		}
-		rows = append(rows, agentsCheck(l.Config.Agents, exec.LookPath))
+		rows = append(rows, agentsCheck(l.Config.Agents, exec.LookPath), notifyCheck(l.Config.Notify, os.Getenv))
 	}
 	if r, ok := workflowsCheck("."); ok {
 		rows = append(rows, r)

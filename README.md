@@ -106,7 +106,7 @@ Pick one with `factory init --tier <name>`. Each tier is a preset you can edit a
 
 Settings come from layers, lowest to highest: defaults, the org file, the team file, the repository
 file, `FACTORY_*` variables, and flags. The org layer is a ceiling. Every key is in
-[docs/config.md](docs/config.md).
+[docs/config.md](docs/config.md). Alerts are off until `notify.channels` lists one ([notifications](docs/install.md#notifications)).
 
 ## Links
 
