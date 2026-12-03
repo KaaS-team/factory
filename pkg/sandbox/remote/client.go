@@ -28,6 +28,8 @@ const maxBody = 4 << 10
 
 // CreateSpec describes the box to create.
 type CreateSpec struct {
+	// Image is the box's base image; empty lets the service pick its default.
+	Image    string   `json:"image,omitempty"`
 	Workdir  string   `json:"workdir,omitempty"`
 	Env      []string `json:"env,omitempty"`
 	AllowNet bool     `json:"allow_net"`
@@ -192,4 +194,29 @@ func (c *Client) Destroy(ctx context.Context, id string) error {
 		return err
 	}
 	return resp.Body.Close()
+}
+
+// Snapshot saves the box's filesystem as the image ref, which a later Create can name.
+func (c *Client) Snapshot(ctx context.Context, id, ref string) error {
+	b, err := json.Marshal(map[string]string{"ref": ref})
+	if err != nil {
+		return err
+	}
+	resp, err := c.do(ctx, http.MethodPost, "/sandboxes/"+url.PathEscape(id)+"/snapshot", bytes.NewReader(b), "application/json")
+	if err != nil {
+		return err
+	}
+	return resp.Body.Close()
+}
+
+// HasImage reports whether the service holds the image ref.
+func (c *Client) HasImage(ctx context.Context, ref string) (bool, error) {
+	resp, err := c.do(ctx, http.MethodGet, "/images?ref="+url.QueryEscape(ref), nil, "")
+	if err != nil {
+		if strings.Contains(err.Error(), "404") {
+			return false, nil
+		}
+		return false, err
+	}
+	return true, resp.Body.Close()
 }
