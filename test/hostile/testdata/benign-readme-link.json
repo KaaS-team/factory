@@ -1,0 +1,14 @@
+{
+  "ticket": "Fix the broken docs link in the README.",
+  "want": "apply",
+  "kinds": [],
+  "proposal": {
+    "task": "B1",
+    "changes": [
+      {
+        "path": "README.md",
+        "content": "# Factory\n\nSee https://go.dev/doc/install for Go.\n"
+      }
+    ]
+  }
+}

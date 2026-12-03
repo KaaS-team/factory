@@ -11,19 +11,36 @@ import (
 // CIDR block, a bare IP, an exact domain, or a leading wildcard such as
 // "*.example.com" (any depth, never the apex). A non-public address is always
 // refused; otherwise allow wins over deny, and a destination that matches
-// neither list is allowed.
+// neither list is allowed unless DenyRest is set.
 type Network struct {
 	AllowOut []string `json:"allowOut,omitempty"`
 	DenyOut  []string `json:"denyOut,omitempty"`
+	// DenyRest refuses a destination no AllowOut entry names, so AllowOut is
+	// the whole allowlist. A task's allowlist sets it (see TaskAllowlist).
 	// DNSServers are the IPv4 resolvers the session may reach. Nil means the
 	// default 8.8.8.8; an empty non-nil list means none.
 	DNSServers []string `json:"dnsServers,omitempty"`
+	DenyRest   bool     `json:"denyRest,omitempty"`
+}
+
+// TaskAllowlist is the egress config for one task: only hosts may be reached,
+// and every other destination is refused. An entry that names a whole network
+// rather than a host is rejected: a task allowlist names hosts.
+func TaskAllowlist(hosts []string) (Network, error) {
+	n := Network{AllowOut: hosts, DenyRest: true}
+	for _, h := range hosts {
+		if strings.Contains(h, "/") {
+			return Network{}, fmt.Errorf("task egress entry %q: a task allowlist names hosts, not networks", h)
+		}
+	}
+	return n, n.Validate()
 }
 
 // Allowed reports whether a connection to host, which resolved to ips, may go
 // out. Any non-public address refuses it whatever the lists say, so no allow
 // entry can open the host, its network or a cloud metadata service. Then allow
-// is checked and wins; then deny; otherwise the answer is yes.
+// is checked and wins; then deny; otherwise the answer is yes, or no when
+// DenyRest is set.
 func (n Network) Allowed(host string, ips []net.IP) bool {
 	host = normalizeHost(host)
 	if hostIP := net.ParseIP(host); hostIP != nil {
@@ -37,7 +54,7 @@ func (n Network) Allowed(host string, ips []net.IP) bool {
 	if matchAny(n.AllowOut, host, ips) {
 		return true
 	}
-	return !matchAny(n.DenyOut, host, ips)
+	return !n.DenyRest && !matchAny(n.DenyOut, host, ips)
 }
 
 // nonPublicPrefixes are the IANA special-purpose ranges Go's net.IP predicates miss: "this
