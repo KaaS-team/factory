@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"slices"
 	"strings"
@@ -21,6 +22,8 @@ func TestMain(m *testing.M) {
 		os.Exit(0)
 	case "acp":
 		os.Exit(fakeACP(os.Stdin, os.Stdout))
+	case "codex":
+		os.Exit(fakeCodex(os.Args[1:], os.Stdin))
 	}
 	os.Exit(m.Run())
 }
@@ -62,6 +65,44 @@ func fakeClaude(args []string) {
 		{"type": "tool_use", "name": "Edit"}, {"type": "text", "text": reply},
 	}}})
 	_ = enc.Encode(map[string]any{"type": "result", "subtype": "success", "session_id": sid, "result": reply, "total_cost_usd": 0.01})
+}
+
+// fakeCodex prints the JSONL `codex exec --json` prints, reading the prompt from stdin. The
+// read-only sandbox refuses the edit.
+func fakeCodex(args []string, in *os.File) int {
+	if len(args) < 2 || args[0] != "exec" || !slices.Contains(args, "--json") || args[len(args)-1] != "-" {
+		return 2
+	}
+	var sandbox, resume string
+	for i := 0; i < len(args)-1; i++ {
+		switch args[i] {
+		case "--sandbox":
+			sandbox = args[i+1]
+		case "resume":
+			resume = args[i+1]
+		}
+	}
+	b, err := io.ReadAll(in)
+	if err != nil || sandbox == "" {
+		return 2
+	}
+	prompt := string(b)
+	tid := "x-1"
+	if resume != "" {
+		tid = resume
+	}
+	reply := fakeReply(prompt, resume != "", sandbox != "read-only")
+	enc := json.NewEncoder(os.Stdout)
+	_ = enc.Encode(map[string]any{"type": "thread.started", "thread_id": tid})
+	_ = enc.Encode(map[string]any{"type": "turn.started"})
+	_ = enc.Encode(map[string]any{"type": "item.started", "item": map[string]string{"id": "i1", "type": "file_change"}})
+	_ = enc.Encode(map[string]any{"type": "item.completed", "item": map[string]string{"id": "i2", "type": "agent_message", "text": reply}})
+	if prompt == "fail" {
+		_ = enc.Encode(map[string]any{"type": "turn.failed", "error": map[string]string{"message": "usage limit"}})
+		return 0 // the event alone must fail the run
+	}
+	_ = enc.Encode(map[string]any{"type": "turn.completed", "usage": map[string]int{"input_tokens": 1, "output_tokens": 1}})
+	return 0
 }
 
 // fakeACP is a minimal ACP agent: one session, loadSession, and an edit permission request on "write".
@@ -217,6 +258,7 @@ func TestConformance(t *testing.T) {
 	}{
 		{"claude", Claude{Bin: self}},
 		{"acp", ACP{ID: "fake", Argv: []string{self}}},
+		{"codex", Codex{Bin: self}},
 	} {
 		t.Run(tc.fake, func(t *testing.T) {
 			t.Setenv("FAKE_AGENT", tc.fake)
@@ -239,7 +281,7 @@ func TestACPRefusesUnofferedMethods(t *testing.T) {
 }
 
 func TestRegistry(t *testing.T) {
-	want := []string{"claude", "codex", "gemini", "opencode", "cursor"}
+	want := []string{"claude", "codex", "codex-acp", "gemini", "opencode", "cursor"}
 	if got := Names(); !slices.Equal(got, want) {
 		t.Fatalf("Names() = %v, want %v", got, want)
 	}
@@ -266,5 +308,27 @@ func TestClaudeHeadMatchesModes(t *testing.T) {
 	got := strings.Join(ClaudeHead("p", "s1", claudeModes[PermRead]), " ")
 	if got != "claude -p p --resume s1 --fork-session --output-format stream-json --verbose --permission-mode plan" {
 		t.Fatal(got)
+	}
+}
+
+func TestCodexArgv(t *testing.T) {
+	if got := strings.Join(CodexArgv("", PermRead), " "); got != "codex exec --json --skip-git-repo-check --sandbox read-only -" {
+		t.Fatal(got)
+	}
+	if got := strings.Join(CodexArgv("t1", PermFull), " "); got != "codex exec --json --skip-git-repo-check --sandbox danger-full-access resume t1 -" {
+		t.Fatal(got)
+	}
+}
+
+// TestCodexFailedTurn: a turn.failed event is an error that carries the agent's message.
+func TestCodexFailedTurn(t *testing.T) {
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("FAKE_AGENT", "codex")
+	_, err = Codex{Bin: self}.Run(context.Background(), Request{Dir: t.TempDir(), Prompt: "fail", Permission: PermRead}, func(Event) {})
+	if err == nil || !strings.Contains(err.Error(), "usage limit") {
+		t.Fatalf("err = %v", err)
 	}
 }
