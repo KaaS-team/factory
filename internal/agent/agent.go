@@ -1,7 +1,7 @@
 // Package agent is the seam between the factory and a coding agent CLI. An adapter states what it can
 // do (Capabilities) and runs one prompt as a session (Run), after the provider adapter design in
-// pingdotgg/t3code. Claude Code is the native adapter; every other agent runs through the Agent
-// Client Protocol (ACP). Run does not sandbox the process: the dispatcher that calls it does.
+// pingdotgg/t3code. Claude Code and Codex have native adapters; every other agent runs through the
+// Agent Client Protocol (ACP). Run does not sandbox the process: the dispatcher that calls it does.
 package agent
 
 import (
@@ -83,10 +83,11 @@ func check(caps Capabilities, req Request) error {
 	return nil
 }
 
-// registry is every agent the `agents` config key may name, Claude Code first.
+// registry is every agent the `agents` config key may name, the native adapters first.
 var registry = []Agent{
 	Claude{},
-	ACP{ID: "codex", Argv: []string{"codex-acp"}},
+	Codex{},
+	ACP{ID: "codex-acp", Argv: []string{"codex-acp"}},
 	ACP{ID: "gemini", Argv: []string{"gemini", "--experimental-acp"}},
 	ACP{ID: "opencode", Argv: []string{"opencode", "acp"}},
 	ACP{ID: "cursor", Argv: []string{"cursor-agent", "acp"}},
