@@ -31,6 +31,7 @@ Available Commands:
   mcp            Serve the factory to Claude Code over stdio, or over HTTP with --http (MCP)
   metrics        Cost per accepted outcome per workflow or team, or per prompt variant of one workflow
   onboard        Detect this repo, write a starter shadow config and list what is missing
+  open           Print the worktree of a ticket's latest run, or open it in t3code with --t3
   packs          Inspect the packs pinned in factory.lock
   plan           Turn a goal, epic or spec into a ticket DAG; --approve files it
   plan-review    Review a plan in the terminal: its epic, tickets and acceptance criteria; approve or revise
@@ -685,6 +686,16 @@ Flags:
   -h, --help                   help for onboard
       --tier factory init      starter tier preset, as in factory init (default "solo")
       --tracker factory init   issue tracker, as in factory init (default "github")
+
+=== factory open
+Print the worktree of a ticket's latest run, or open it in t3code with --t3
+
+Usage:
+  factory open <ticket> [flags]
+
+Flags:
+  -h, --help   help for open
+      --t3     open the worktree in t3code (needs t3code or t3 on PATH)
 
 === factory packs
 Inspect the packs pinned in factory.lock
