@@ -113,6 +113,9 @@ func TestAccessGuard(t *testing.T) {
 		{"bad token", "/events", "Bearer nope", contract.ActionRunRead, 401},
 		{"deprovisioned", "/events", "Bearer gone", contract.ActionRunRead, 403},
 		{"action denied", "/events", "Bearer good", contract.ActionRunCancel, 403},
+		{"metrics needs a token", "/metrics", "", contract.ActionRunRead, 401},
+		{"metrics needs run.read", "/metrics", "Bearer good", contract.ActionRunCancel, 403},
+		{"metrics scrapes", "/metrics", "Bearer good", contract.ActionRunRead, 200},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s := New(newFakeCore(), Options{Access: &Access{Identity: id, Authorizer: allowOnly(tc.can)}})
