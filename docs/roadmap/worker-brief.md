@@ -9,7 +9,8 @@ Every `kx-<id>` routine runs this brief. Its prompt gives REPO, ISSUE, ID, BRANC
    - Every Verify item in the ticket has a named test or a command you ran, with its output pasted in the PR body.
    - The revert check was done: revert the change, watch the named test fail, paste the failure output.
    - If a check cannot run in the cloud session (no Docker, no browser, no service), list it under "Not run here" with the exact command. Never claim it passed.
-4. Commit messages end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+4. Commit with `git commit -s`: CI's DCO check rejects a commit without a `Signed-off-by` line. Commit messages end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+   - A cloud token cannot push files under `.github/workflows/`. Put each workflow file you add or change at `ci/pending-workflows/<name>.yml` instead, and list it in the PR body under "Needs workflow push" as `ci/pending-workflows/<name>.yml -> .github/workflows/<name>.yml`. A local session with the `workflow` scope moves it.
 5. Push and open a PR into `main` titled `[$ID] <issue title without its [ID] prefix>`. The body has the sections "Built", "Left out" (and why), "Verify" (each item with its output) and "Not run here". It ends with `Closes #$ISSUE` and `🤖 Generated with [Claude Code](https://claude.com/claude-code)`. No claude.ai/code links anywhere.
 6. To update the branch, merge `origin/main` into it. Never rebase, never force-push. Do not merge the PR; the `kx-I` integrator merges it.
 7. Never print or commit a secret, and never set or add any provider API key (ANTHROPIC_*, OPENAI_* or any other). No operator detail (model names, hosts, tokens, stack traces) in customer-facing text. No em dashes in prose.
