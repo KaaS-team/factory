@@ -95,8 +95,8 @@ func TestSteerWithoutSteerPresetIsUnsupported(t *testing.T) {
 // Acceptance (dispatch/local): a process that ignores SIGINT is gone within the close timeout; one that honours it is not killed.
 func TestCancelSendsSIGINTThenKills(t *testing.T) {
 	for _, c := range []struct{ name, body, marker string }{
-		{"honours SIGINT", "trap 'echo got-int > int.txt; exit 0' INT\nwhile :; do sleep 0.05; done\n", "got-int"},
-		{"ignores SIGINT", "trap '' INT\nwhile :; do sleep 0.05; done\n", ""},
+		{"honours SIGINT", "trap 'echo got-int > int.txt; exit 0' INT\n: > ready\nwhile :; do sleep 0.05; done\n", "got-int"},
+		{"ignores SIGINT", "trap '' INT\n: > ready\nwhile :; do sleep 0.05; done\n", ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			wt := t.TempDir()
@@ -110,7 +110,15 @@ func TestCancelSendsSIGINTThenKills(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			time.Sleep(200 * time.Millisecond) // let the shell install its trap
+			// Wait for the script to say its trap is installed; a fixed sleep raced on loaded machines.
+			for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+				if _, err := os.Stat(filepath.Join(wt, "ready")); err == nil {
+					break
+				}
+				if time.Now().After(deadline) {
+					t.Fatal("script never installed its trap")
+				}
+			}
 			start := time.Now()
 			cctx, stop := context.WithTimeout(context.Background(), 5*time.Second)
 			defer stop()
