@@ -53,6 +53,19 @@ Keys under `models.` are open: any tier name takes a string.
 | `notify.email_smtp` | string | `""` | any layer may set it |
 | `notify.email_from` | string | `""` | any layer may set it |
 | `notify.email_to` | list | `[]` | any layer may set it |
+| `landing.mode` | string | `"off"` | any layer may set it |
+| `landing.autopilot` | string | `"prod"` | any layer may set it |
+| `landing.threshold` | number | `0.9` | any layer may set it |
+| `landing.max_files` | int | `0` | any layer may set it |
+| `landing.max_lines` | int | `0` | any layer may set it |
+| `landing.denied` | list | `[]` | any layer may set it |
+| `landing.max_batch` | int | `8` | any layer may set it |
+| `landing.test_cmd` | string | `""` | org, team, env or flags only; a repo factory.yaml that sets it fails to load |
+| `landing.land_cmd` | string | `""` | org, team, env or flags only; a repo factory.yaml that sets it fails to load |
+| `landing.revert_watch` | bool | `false` | when the org sets false, lower layers cannot set true |
+| `landing.watch_window` | duration | `1h0m0s` | any layer may set it |
+| `landing.ci_cmd` | string | `""` | org, team, env or flags only; a repo factory.yaml that sets it fails to load |
+| `landing.revert_cmd` | string | `""` | org, team, env or flags only; a repo factory.yaml that sets it fails to load |
 | `github_app.id` | int | `0` | any layer may set it |
 | `github_app.installation_id` | int | `0` | any layer may set it |
 | `github_app.key_file` | string | `""` | any layer may set it |

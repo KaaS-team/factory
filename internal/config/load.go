@@ -201,7 +201,7 @@ func collect(raw map[string]any, allowFactoryConfig bool, label func(string) str
 
 // notFromRepo lists keys a repo's own factory.yaml may not set, because their value is a command
 // the factory runs with its credentials: anyone who can push to the repo would choose it.
-var notFromRepo = []string{"learn.sink_command", "notify.approvers"}
+var notFromRepo = []string{"learn.sink_command", "notify.approvers", "landing.test_cmd", "landing.land_cmd", "landing.ci_cmd", "landing.revert_cmd"}
 
 // rejectRepoOnly fails when the repo layer sets a key that only org, team, env or flags may set.
 func rejectRepoOnly(vals layerValues) error {

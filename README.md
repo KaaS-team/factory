@@ -69,7 +69,7 @@ factory retry <ticket>
 | Group | Commands |
 |---|---|
 | Set up | `doctor`, `smoke`, `init`, `onboard`, `first-run`, `ready`, `config`, `packs`, `add`, `upgrade`, `version` |
-| Plan and run | `plan`, `plan-review`, `triage`, `run`, `stack`, `program`, `resume`, `dispatch`, `serve`, `worker`, `eval`, `design`, `review`, `review-dismiss`, `learn`, `repomap`, `checkpoint`, `browsercheck`, `apply` |
+| Plan and run | `plan`, `plan-review`, `triage`, `run`, `merge`, `stack`, `program`, `resume`, `dispatch`, `serve`, `worker`, `eval`, `design`, `review`, `review-dismiss`, `learn`, `repomap`, `checkpoint`, `browsercheck`, `apply` |
 | Watch and steer | `status`, `queue`, `logs`, `open`, `steer`, `ask`, `manage`, `cancel`, `retry`, `board`, `dashboard`, `report`, `shadow`, `audit`, `attention`, `metrics` |
 | Connect | `mcp`, `a2a`, `intake` |
 
@@ -110,7 +110,7 @@ file, `FACTORY_*` variables, and flags. The org layer is a ceiling. Every key is
 
 ## Links
 
-- [docs/config.md](docs/config.md) for every setting.
+- [docs/config.md](docs/config.md) for every setting, and [docs/merge.md](docs/merge.md) for `factory merge`.
 - [AGENTS.md](AGENTS.md) for the package map and the gate.
 - Issues and releases: https://github.com/KaaS-team/factory
 
