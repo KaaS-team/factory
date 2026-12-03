@@ -2,16 +2,9 @@
 // through the routines HTTP API: it creates a disabled trigger with no
 // schedule, runs it, and watches the session.
 //
-// The request and response shapes below are this package's assumption of the
-// API. They are not confirmed against the live service; the recorded goldens
-// in testdata pin what this client sends, not what the service accepts.
-//
-// Checked 2026-12-03 (issue #760): without credentials, GET /v1/code/triggers,
-// POST /v1/code/triggers/{id}/run and GET /v1/code/sessions on the default
-// host answer 401, while an unknown /v1 path answers 404, so the paths exist.
-// The bodies stay unconfirmed: the session that ran the check could not use
-// its own credentials from code, so no fixtures were recorded. Until they are,
-// operators should run the "local" dispatcher.
+// Request and response bodies are this package's assumption, not confirmed
+// live: on 2026-12-03 (#760) these paths answered 401 unauthenticated, not 404,
+// but no credentialed fixtures exist yet, so operators should run "local".
 package routines
 
 import (
