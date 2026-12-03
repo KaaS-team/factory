@@ -17,6 +17,6 @@ func TestToolListRepos(t *testing.T) {
 	if got := mustOK(t, "list_repos", callTool(t, connect(t, newFake(), factorymcp.Handlers{}), "list_repos", nil)); got != `{"repos":[]}` {
 		t.Errorf("empty list_repos = %s", got)
 	}
-	mustToolErr(t, "list_repos", callTool(t, connect(t, &spy{Control: newFake(), failWith: opErr}, factorymcp.Handlers{}), "list_repos", nil), "failed")
+	mustToolErr(t, "list_repos", callTool(t, connect(t, &spy{Control: newFake(), failWith: errOperator}, factorymcp.Handlers{}), "list_repos", nil), "failed")
 	checkReadOnly(t, "list_repos", false, nil)
 }

@@ -20,6 +20,6 @@ func TestToolHandOffTask(t *testing.T) {
 	if c := f.Calls(); len(c) != 1 || c[0] != "hand_off 7 to bob: n" {
 		t.Errorf("control calls %v", c)
 	}
-	mustToolErr(t, "hand_off_task", callTool(t, connect(t, &spy{Control: newFake(), failWith: opErr}, factorymcp.Handlers{}), "hand_off_task", args), "failed")
+	mustToolErr(t, "hand_off_task", callTool(t, connect(t, &spy{Control: newFake(), failWith: errOperator}, factorymcp.Handlers{}), "hand_off_task", args), "failed")
 	checkReadOnly(t, "hand_off_task", true, args)
 }

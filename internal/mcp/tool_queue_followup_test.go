@@ -21,6 +21,6 @@ func TestToolQueueFollowup(t *testing.T) {
 	if c := f.Calls(); len(c) != 2 || c[0] != "followup 7: m" || c[1] != c[0] {
 		t.Errorf("control calls %v", c)
 	}
-	mustToolErr(t, "queue_followup", callTool(t, connect(t, &spy{Control: newFake(), failWith: opErr}, factorymcp.Handlers{}), "queue_followup", args), "failed")
+	mustToolErr(t, "queue_followup", callTool(t, connect(t, &spy{Control: newFake(), failWith: errOperator}, factorymcp.Handlers{}), "queue_followup", args), "failed")
 	checkReadOnly(t, "queue_followup", true, args)
 }
