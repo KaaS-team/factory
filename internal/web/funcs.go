@@ -10,7 +10,7 @@ import (
 // funcs build ui partial data inside page templates.
 var funcs = template.FuncMap{
 	"head": func(title string) ui.Head {
-		return ui.Head{Title: title + " · Factory", Description: "The factory fleet: runs, attention and live timelines.", Styles: []string{"/static/app.css"}}
+		return ui.Head{Title: title + " · Factory", Description: "The factory fleet: runs, attention and live timelines.", Styles: []string{"/static/app.css", "/static/ux.css"}}
 	},
 	"button": func(label, typ, variant string) ui.Button {
 		return ui.Button{Label: label, Type: typ, Variant: variant}
