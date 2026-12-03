@@ -23,7 +23,9 @@ import (
 	"github.com/KaaS-team/factory/internal/dispatch/local/input"
 	"github.com/KaaS-team/factory/internal/dispatch/local/stuck"
 	"github.com/KaaS-team/factory/internal/dispatch/untrusted"
+	"github.com/KaaS-team/factory/internal/runtime"
 	"github.com/KaaS-team/factory/pkg/sandbox"
+	"github.com/KaaS-team/factory/pkg/sandbox/remote"
 	"github.com/jonboulle/clockwork"
 )
 
@@ -83,7 +85,9 @@ type Config struct {
 	Sandbox bool
 	GitDir  string
 	// Runtime "remote" runs each agent in a box on the remote sandbox service (pkg/sandbox/remote),
-	// whatever Sandbox says. Empty keeps the local choice above.
+	// whatever Sandbox says. "docker", "microsandbox" and "e2b" run it in a box on that
+	// internal/runtime backend, started from the repo's warm image when the worktree has
+	// .factory/setup.json. Empty keeps the local choice above.
 	Runtime string
 	// CloseTimeout is how long Cancel waits after SIGINT before it kills; default 5 seconds.
 	CloseTimeout time.Duration
@@ -513,6 +517,9 @@ func exitErr(waitErr error, ps *os.ProcessState, stuckErr error) error {
 func (d *Dispatcher) command(ctx context.Context, argv []string, dir, branch string, env []string, cfgDir string) (*exec.Cmd, error) {
 	if d.cfg.Runtime == sandbox.BackendRemote {
 		return sandbox.Command(ctx, sandbox.Spec{Backend: sandbox.BackendRemote, Workdir: dir, AllowNet: true, Env: env}, argv[0], argv[1:]...)
+	}
+	if runtime.Known(d.cfg.Runtime) {
+		return runtime.Command(ctx, d.cfg.Runtime, remote.CreateSpec{Workdir: dir, Env: env, AllowNet: true}, argv)
 	}
 	if !d.cfg.Sandbox {
 		cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)

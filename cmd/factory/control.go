@@ -34,6 +34,7 @@ import (
 	"github.com/KaaS-team/factory/internal/policygate"
 	"github.com/KaaS-team/factory/internal/reconcile"
 	"github.com/KaaS-team/factory/internal/reconcile/eventlog"
+	boxrt "github.com/KaaS-team/factory/internal/runtime"
 	"github.com/KaaS-team/factory/internal/store"
 	"github.com/KaaS-team/factory/internal/tracker/azure"
 	"github.com/KaaS-team/factory/internal/tracker/github"
@@ -172,17 +173,21 @@ var dispatchers = map[string]func(context.Context, config.Config) (api.Dispatche
 	},
 }
 
-// checkRuntime accepts the sandbox runtimes: "" or "local" for the local jail and "remote" for the service that
-// FACTORY_SANDBOX_URL names. The remote one fails at start-up when that service is not set.
+// checkRuntime accepts the sandbox runtimes: "" or "local" for the local jail, "remote" for the service that
+// FACTORY_SANDBOX_URL names, and the opt-in box runtimes "docker", "microsandbox" and "e2b". The remote
+// ones fail at start-up when that service is not set.
 func checkRuntime(rt string) error {
-	switch rt {
-	case "", "local":
+	switch {
+	case rt == "" || rt == "local":
 		return nil
-	case sandbox.BackendRemote:
+	case rt == sandbox.BackendRemote:
 		_, err := remote.FromEnv()
 		return err
+	case boxrt.Known(rt):
+		_, err := boxrt.Open(rt)
+		return err
 	}
-	return fmt.Errorf("sandbox_runtime %q: want local or %q", rt, sandbox.BackendRemote)
+	return fmt.Errorf("sandbox_runtime %q: want local, %q, %q, %q or %q", rt, sandbox.BackendRemote, boxrt.Docker, boxrt.Microsandbox, boxrt.E2B)
 }
 
 // canJail says whether this host can enforce a jail; where it cannot, sandbox: true is a no-op.
