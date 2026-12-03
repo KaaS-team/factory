@@ -108,6 +108,16 @@ Settings come from layers, lowest to highest: defaults, the org file, the team f
 file, `FACTORY_*` variables, and flags. The org layer is a ceiling. Every key is in
 [docs/config.md](docs/config.md).
 
+Alerts are off until `notify.channels` lists a channel: `slack`, `telegram`, `discord`, `email`,
+`webhook` or `pagerduty`. Secrets come only from environment variables (`KAAS_SLACK_WEBHOOK_URL`,
+`KAAS_TELEGRAM_BOT_TOKEN`, `KAAS_DISCORD_WEBHOOK_URL`, `KAAS_NOTIFY_WEBHOOK_URL`,
+`KAAS_PAGERDUTY_ROUTING_KEY`, `KAAS_SMTP_USER` and `KAAS_SMTP_PASSWORD`). `factory run` and
+`factory serve` alert on a stalled ticket and on a ticket that failed three times; `factory serve`
+also alerts on budget fractions and sends each open merge approval with its PR pinned to the head
+SHA. With `KAAS_SLACK_SIGNING_SECRET` and `KAAS_APPROVAL_TOKEN_KEY` set, `factory serve` takes the
+Slack Approve and Reject buttons on the route /intake/slack/actions from the ids in `notify.approvers`, and
+refuses an approval after the PR head moved. `factory doctor` lists the configured channels.
+
 ## Links
 
 - [docs/config.md](docs/config.md) for every setting.
