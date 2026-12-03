@@ -429,6 +429,16 @@ Detect this repo, write a starter shadow config and list what is missing
 | `--tier` | string | `solo` | starter tier preset, as in `factory init` |
 | `--tracker` | string | `github` | issue tracker, as in `factory init` |
 
+## factory open
+
+`factory open <ticket> [flags]`
+
+Print the worktree of a ticket's latest run, or open it in t3code with --t3
+
+| Flag | Type | Default | Description |
+|---|---|---|---|
+| `--t3` | bool | `false` | open the worktree in t3code (needs t3code or t3 on PATH) |
+
 ## factory packs
 
 `factory packs`
