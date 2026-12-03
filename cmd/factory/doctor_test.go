@@ -69,7 +69,7 @@ func TestDoctor(t *testing.T) {
 		{"k8s dispatcher set", all, map[string]string{"FACTORY_DISPATCHER": "k8s", "KUBERNETES_SERVICE_HOST": "", "FACTORY_K8S_API": "https://k8s.test", "FACTORY_K8S_RUNTIME_URL": "http://{name}.runs.test"}, "pass\tdispatcher\tk8s API https://k8s.test", false},
 		{"agents detected", with("gemini"), nil, "pass\tagents\tinstalled: claude, gemini", false},
 		{"configured agent installed", with("gemini"), map[string]string{"FACTORY_AGENTS": "claude,gemini"}, "pass\tagents", false},
-		{"configured agent missing", all, map[string]string{"FACTORY_AGENTS": "claude,codex"}, "fail\tagents\tinstalled: claude; configured but not on PATH: codex (codex-acp)", true},
+		{"configured agent missing", all, map[string]string{"FACTORY_AGENTS": "claude,codex"}, "fail\tagents\tinstalled: claude; configured but not on PATH: codex (codex)", true},
 		{"configured agent unknown", all, map[string]string{"FACTORY_AGENTS": "claude,aider"}, "fail\tagents\tinstalled: claude; unknown: aider", true},
 		{"ANTHROPIC_API_KEY set", all, map[string]string{"ANTHROPIC_API_KEY": "x"}, "ANTHROPIC_API_KEY set", true},
 	} {
