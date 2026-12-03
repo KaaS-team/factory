@@ -36,6 +36,7 @@ var pendingWiring = map[string]string{
 	"internal/graph/scanedit":   "scan and edit workflow: wire into `factory workflow`",
 	"internal/observe/sampling": "trace sampling and OTLP usage mapping: wire into the observer",
 	"internal/packs/astgrep":    "ast-grep pack: wire into `factory pack`",
+	"internal/runtime":          "docker, microsandbox and E2B runtimes with warm setup (G11): wire into the dispatcher's sandbox_runtime",
 	"internal/packs/depup":      "dependency-update tickets: wire into the cron scheduler",
 	"internal/store/crypt":      "encrypted checkpoint store: wire into the store open path",
 	"internal/tracker/safeout":  "agent write path: wire into the tracker apply stage",
