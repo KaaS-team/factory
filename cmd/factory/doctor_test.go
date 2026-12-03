@@ -58,6 +58,8 @@ func TestDoctor(t *testing.T) {
 		{"claude missing", without("claude"), nil, "fail\tclaude\tclaude not found", true},
 		{"go missing only warns", without("go"), nil, "warn\tgo", false},
 		{"config does not load", all, map[string]string{"FACTORY_SLOTS": "many"}, "fail\tconfig", true},
+		{"k8s dispatcher unset", all, map[string]string{"FACTORY_DISPATCHER": "k8s", "KUBERNETES_SERVICE_HOST": "", "FACTORY_K8S_API": "", "FACTORY_K8S_RUNTIME_URL": ""}, "fail\tdispatcher\tdispatcher k8s: set FACTORY_K8S_API", true},
+		{"k8s dispatcher set", all, map[string]string{"FACTORY_DISPATCHER": "k8s", "KUBERNETES_SERVICE_HOST": "", "FACTORY_K8S_API": "https://k8s.test", "FACTORY_K8S_RUNTIME_URL": "http://{name}.runs.test"}, "pass\tdispatcher\tk8s API https://k8s.test", false},
 		{"ANTHROPIC_API_KEY set", all, map[string]string{"ANTHROPIC_API_KEY": "x"}, "ANTHROPIC_API_KEY set", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
