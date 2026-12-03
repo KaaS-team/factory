@@ -9,6 +9,22 @@ import (
 	"time"
 )
 
+// DefaultDispatcher is the dispatcher a config gets when no layer sets one, and the one `factory init`
+// writes. It is local because the routines API behind claude-cloud is not yet confirmed against the
+// live service (see internal/dispatch/routines).
+const DefaultDispatcher = "local"
+
+// DispatcherNote returns the one-line note to print when a config uses dispatcher, or "" when there
+// is nothing to say. An existing config that names claude-cloud keeps it; the note says why local is
+// now the default.
+func DispatcherNote(dispatcher string) string {
+	if dispatcher != "claude-cloud" {
+		return ""
+	}
+	return "note: dispatcher claude-cloud uses an API not yet confirmed against the live service; " +
+		"new configs default to dispatcher: " + DefaultDispatcher
+}
+
 // Budgets caps spend at the node, ticket, team-day and month level. Zero means no cap.
 type Budgets struct {
 	Node    float64 `key:"node"`

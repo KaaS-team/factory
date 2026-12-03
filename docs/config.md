@@ -12,7 +12,7 @@ Keys under `models.` are open: any tier name takes a string.
 | `tracker` | string | `"github"` | any layer may set it |
 | `brand_footer` | string | `""` | any layer may set it |
 | `approval` | string | `"risk"` | any layer may set it |
-| `dispatcher` | string | `"claude-cloud"` | any layer may set it |
+| `dispatcher` | string | `"local"` | any layer may set it |
 | `slots` | int | `6` | org value is a cap; lower layers may lower it, never raise it |
 | `workflow` | string | `"feature-to-pr"` | any layer may set it |
 | `agents` | list | `[claude]` | org value is an allow-list; lower layers may only remove entries |

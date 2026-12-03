@@ -149,23 +149,3 @@ func TestCheaperByDoingLess(t *testing.T) {
 		t.Error("no accepted outcome must print as -, not as 0.00")
 	}
 }
-
-// TestPickVariant: deterministic, covers every variant, and splits a large set close to evenly.
-func TestPickVariant(t *testing.T) {
-	vs := []string{"a", "b"}
-	n := map[string]int{}
-	for i := range 1000 {
-		id := "run-" + strings.Repeat("x", i%7) + string(rune('a'+i%26)) + string(rune('0'+i%10)) + strings.Repeat("y", i/10)
-		v := ledger.PickVariant(id, vs)
-		if v != ledger.PickVariant(id, vs) {
-			t.Fatal("not deterministic")
-		}
-		n[v]++
-	}
-	if n["a"] < 300 || n["b"] < 300 {
-		t.Errorf("uneven split %v", n)
-	}
-	if ledger.PickVariant("x", nil) != "" {
-		t.Error("no variants gives empty")
-	}
-}

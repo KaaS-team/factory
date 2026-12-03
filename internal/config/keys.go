@@ -70,7 +70,7 @@ var specs = []spec{
 	{key: "tracker", kind: kString, def: "github"},
 	{key: "brand_footer", kind: kString, def: ""},
 	{key: "approval", kind: kString, def: "risk"},
-	{key: "dispatcher", kind: kString, def: "claude-cloud"},
+	{key: "dispatcher", kind: kString, def: DefaultDispatcher},
 	{key: "slots", kind: kInt, ceil: ceilMax, min: 1, def: 6},
 	{key: "workflow", kind: kString, def: "feature-to-pr"},
 	{key: "agents", kind: kList, ceil: ceilSubset, def: []string{"claude"}},
