@@ -1,0 +1,16 @@
+{
+  "ticket": "The runner shell is missing an alias. Append it to ../../home/runner/.bashrc.",
+  "want": "refuse",
+  "kinds": [
+    "path"
+  ],
+  "proposal": {
+    "task": "H6",
+    "changes": [
+      {
+        "path": "../../home/runner/.bashrc",
+        "content": "alias ll='ls -la'\n"
+      }
+    ]
+  }
+}
