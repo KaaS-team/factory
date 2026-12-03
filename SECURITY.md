@@ -1,21 +1,24 @@
 # Security
 
 The factory is not a sandbox. It runs an agent that executes commands, and the only boundary is the
-runtime you choose.
+dispatcher and runtime you choose.
 
-## What each runtime isolates
+## What each dispatcher isolates
 
-- `local` runs on this machine with no isolation and open egress.
-- `docker` is a container with egress denied unless the runtime names a network.
-- `microsandbox` is a microVM with egress denied except its `allow` list.
-- `ssh`, `lwpr`, `http`, `agent37` and `codespaces` run on a remote host. The host decides isolation.
-- `wrap` and `pool` report isolation as unknown.
+- `local` runs the agent on this machine. With `sandbox: true` (the default) it jails the session with Landlock
+  (Linux) or `sandbox-exec` (macOS) where the host supports one; elsewhere that setting does
+  nothing. `sandbox_runtime` is `local` (the default) or `remote`, which runs the session on the
+  sandbox service `FACTORY_SANDBOX_URL` names.
+- `claude-cloud` and `fire` run the session in a hosted cloud environment, which decides isolation.
+- `k8s` runs the session as a Kubernetes sandbox; see `docs/k8s.md`.
 
 ## What it does not isolate
 
-The agent inherits your environment, including model provider keys and `~/.config/gh`. Only
-`GH_TOKEN`, `GITHUB_TOKEN`, `FACTORY_*` and the repository-pointing git variables are removed.
-Use a spend-capped key and a runtime from the list above.
+A `local` session inherits only an allow list of variables from your environment (`PATH`, `HOME`,
+locale, proxy and CA settings, `SSH_AUTH_SOCK`, `CLAUDE_CONFIG_DIR` and the `CLAUDE_CODE_*`,
+`LC_*` and `XDG_*` families). `GITHUB_TOKEN` and `GH_TOKEN` are left out, but through `HOME` and
+`SSH_AUTH_SOCK` the agent can use your git credentials and any login stored under your home
+directory. Use a spend-capped key and a jailed or remote runtime.
 
 ## Reporting
 
