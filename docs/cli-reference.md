@@ -329,8 +329,8 @@ Write .factory/factory.yaml from a tier preset
 | `--force` | bool | `false` | overwrite an existing .factory/factory.yaml |
 | `--repo` | string | `` | owner/name; default from the origin remote |
 | `--tier` | string | `` | tier preset: solo, startup, scaleup, enterprise, regulated, oss |
-| `--tracker` | string | `` | tracker: github, linear, jira |
-| `--yes` | bool | `false` | run without prompts; needs --tier and --tracker |
+| `--tracker` | string | `` | tracker: github, linear, jira, gitlab, azure; github needs owner/name from --repo or the origin remote |
+| `--yes` | bool | `false` | run without prompts; needs --tier and --tracker (without it, init needs a terminal) |
 
 ## factory intake
 

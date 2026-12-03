@@ -73,15 +73,21 @@ func TestReadmeTableNamesRealCommands(t *testing.T) {
 	}
 }
 
-// TestReadmeShape fails on a long README, a wrong repo name, or a missing install route.
+// TestReadmeShape fails on a long README, a missing install route, or the go install route that does not work.
 func TestReadmeShape(t *testing.T) {
 	readme := read(t, "../README.md")
 	if n := strings.Count(readme, "\n"); n >= 150 {
 		t.Errorf("README.md has %d lines; keep it under 150", n)
 	}
-	for _, want := range []string{"brew install", "install.sh | sh", "go install github.com/KaaS-team/factory/cmd/factory@latest"} {
+	for _, want := range []string{"brew install", "install.sh | sh", "go build -o factory ./cmd/factory"} {
 		if !strings.Contains(readme, want) {
 			t.Errorf("README.md is missing the install route %q", want)
+		}
+	}
+	// go.mod has no /v9 suffix, so `go install ...@latest` resolves to an old v6 tag, not this line.
+	for _, doc := range []string{"../README.md", "install.md"} {
+		if strings.Contains(read(t, doc), "go install github.com/KaaS-team/factory/cmd/factory@") {
+			t.Errorf("%s offers go install, which cannot resolve the v9 tags", doc)
 		}
 	}
 }

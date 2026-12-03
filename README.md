@@ -9,12 +9,11 @@ Inside the repository you want to automate:
 
 ```sh
 factory doctor
-factory init --tier solo
+factory init --tier solo --tracker github --yes
 factory first-run --dry-run
 ```
 
-`doctor` checks your tools. `init` writes `factory.yaml` into your repo's `.factory` folder. `first-run --dry-run` audits the
-repository, lists the first fixes, and changes nothing. On a real repo, run `factory onboard` first: it writes a shadow-mode config and lists the gaps.
+`doctor` checks your tools. `init` writes `factory.yaml` into your repo's `.factory` folder; `--tracker github` needs `owner/name` from `--repo` or the `origin` remote, and without `--yes` init needs a terminal. `first-run --dry-run` audits the repository with the `auditor` binary, lists the first fixes, and changes nothing. On a real repo, run `factory onboard` instead of `init`: it writes a shadow-mode config and lists the gaps. Trackers and dispatchers: [docs/install.md](docs/install.md).
 
 ## The loop
 
@@ -47,7 +46,7 @@ Or, with no sudo (installs to `$HOME/.local/bin`, checks the checksum first):
 curl -fsSL https://raw.githubusercontent.com/KaaS-team/factory/main/install.sh | sh
 ```
 
-Or build from source with Go 1.26 or newer: `go install github.com/KaaS-team/factory/cmd/factory@latest`. More in [docs/install.md](docs/install.md).
+Or build from a clone with Go 1.26 or newer: `go build -o factory ./cmd/factory`; add `-tags ee` for the enterprise build with the `policy` and `scim` commands (`ee/LICENSE`). More in [docs/install.md](docs/install.md).
 
 ## CLI
 
@@ -96,7 +95,7 @@ Pick one with `factory init --tier <name>`. Each tier is a preset you can edit a
 | Tier | `--tier` | What it sets |
 |---|---|---|
 | Solo | `solo` | One slot, local sessions, you approve every change. |
-| Team | `startup`, `scaleup` | Three to six slots on routines, low-risk changes auto-approve. |
+| Team | `startup`, `scaleup` | Three to six local slots, low-risk changes auto-approve. |
 | Org | `enterprise` | Six slots, approval always, daily team and monthly spend caps. |
 | Enterprise | `regulated` | Approval always, and the requester cannot approve or auto-merge. |
 

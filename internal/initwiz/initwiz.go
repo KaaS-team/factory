@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	huh "charm.land/huh/v2"
+	"github.com/charmbracelet/x/term"
 	"github.com/spf13/cobra"
 	"gopkg.in/yaml.v3"
 
@@ -45,7 +46,7 @@ func Tiers() []string {
 }
 
 // Trackers lists the supported issue trackers in the order the form shows them.
-func Trackers() []string { return []string{"github", "linear", "jira"} }
+func Trackers() []string { return []string{"github", "linear", "jira", "gitlab", "azure"} }
 
 // Dispatchers lists the dispatcher names a user may pick, in the order the form shows them.
 func Dispatchers() []string { return []string{"local", "claude-cloud", "fire", "k8s"} }
@@ -105,6 +106,9 @@ func Render(a Answers) ([]byte, error) {
 	return yaml.Marshal(f)
 }
 
+// ownerName is the owner/name shape the github tracker needs in the repo key.
+var ownerName = regexp.MustCompile(`^[^/\s]+/[^/\s]+$`)
+
 var originRE = regexp.MustCompile(`^(?:https?://|ssh://|git://)?(?:[^@/]+@)?[^/:]+[:/]([^/:]+/[^/]+?)(?:\.git)?/?$`)
 
 // RepoFromOrigin returns owner/repo from the origin remote of the git repo at dir, or "" when
@@ -150,11 +154,11 @@ func Ask(in io.Reader, out io.Writer, accessible bool, a *Answers) error {
 	run := func(fields ...huh.Field) error {
 		return huh.NewForm(huh.NewGroup(fields...)).WithAccessible(accessible).WithInput(in).WithOutput(out).Run()
 	}
-	if a.Tier == "" {
+	if a.Tier == "" { // a tier from --tier is an answer already; ask only when it is missing
 		a.Tier = Tiers()[0]
-	}
-	if err := run(huh.NewSelect[string]().Title("Tier").Options(huh.NewOptions(Tiers()...)...).Value(&a.Tier)); err != nil {
-		return err
+		if err := run(huh.NewSelect[string]().Title("Tier").Options(huh.NewOptions(Tiers()...)...).Value(&a.Tier)); err != nil {
+			return err
+		}
 	}
 	if a.Tracker == "" {
 		a.Tracker = Trackers()[0]
@@ -179,6 +183,16 @@ func (o oneByte) Read(p []byte) (int, error) {
 	return o.r.Read(p[:1])
 }
 
+// isTerminal reports whether r is an interactive terminal. Tests replace it.
+var isTerminal = func(r io.Reader) bool {
+	f, ok := r.(*os.File)
+	return ok && term.IsTerminal(f.Fd())
+}
+
+// errNoTTY is returned instead of opening the full-screen form on a non-terminal, where it would
+// wait forever.
+var errNoTTY = errors.New("factory init needs a terminal to ask its questions; pass --yes --tier <tier> --tracker <tracker>, or --accessible for plain prompts")
+
 // NewCommand returns `factory init`.
 func NewCommand() *cobra.Command {
 	var (
@@ -198,8 +212,13 @@ func NewCommand() *cobra.Command {
 				if a.Tier == "" || a.Tracker == "" {
 					return errors.New("--yes needs --tier and --tracker")
 				}
+			} else if !accessible && !isTerminal(cmd.InOrStdin()) {
+				return errNoTTY
 			} else if err := Ask(cmd.InOrStdin(), cmd.OutOrStdout(), accessible, &a); err != nil {
 				return err
+			}
+			if a.Tracker == "github" && !ownerName.MatchString(a.Repo) {
+				return fmt.Errorf("tracker github needs the repo as owner/name, got %q: pass --repo owner/name or add an origin remote", a.Repo)
 			}
 			path, err := Write(dir, a, force)
 			if err != nil {
@@ -210,11 +229,11 @@ func NewCommand() *cobra.Command {
 		},
 	}
 	f := c.Flags()
-	f.BoolVar(&yes, "yes", false, "run without prompts; needs --tier and --tracker")
+	f.BoolVar(&yes, "yes", false, "run without prompts; needs --tier and --tracker (without it, init needs a terminal)")
 	f.BoolVar(&force, "force", false, "overwrite an existing .factory/factory.yaml")
 	f.BoolVar(&accessible, "accessible", false, "plain numbered prompts instead of the full-screen form")
 	f.StringVar(&a.Tier, "tier", "", "tier preset: "+strings.Join(Tiers(), ", "))
-	f.StringVar(&a.Tracker, "tracker", "", "tracker: "+strings.Join(Trackers(), ", "))
+	f.StringVar(&a.Tracker, "tracker", "", "tracker: "+strings.Join(Trackers(), ", ")+"; github needs owner/name from --repo or the origin remote")
 	f.StringVar(&a.Repo, "repo", "", "owner/name; default from the origin remote")
 	f.StringVar(&a.Dispatcher, "dispatcher", "", "dispatcher: "+strings.Join(Dispatchers(), ", ")+"; default "+config.DefaultDispatcher)
 	f.StringVar(&dir, "dir", ".", "repo root to write into")

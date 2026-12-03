@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -146,5 +147,38 @@ func TestReadyCommand(t *testing.T) {
 	}
 	if _, err := run(); err != nil {
 		t.Errorf("second check: %v", err)
+	}
+}
+
+// TestReadyLeavesNoBinary: in a repo whose ./... is one main package, `go build ./...` writes the
+// binary into the repo root. Neither the builds check nor the generated gate.sh may do that.
+func TestReadyLeavesNoBinary(t *testing.T) {
+	if _, err := exec.LookPath("go"); err != nil {
+		t.Skip("go not on PATH")
+	}
+	dir := t.TempDir()
+	for name, body := range map[string]string{
+		"go.mod":  "module example.com/demo\n\ngo 1.22\n",
+		"main.go": "package main\n\nfunc main() {}\n",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	bin := filepath.Join(dir, "demo")
+	if got := statuses(CheckReady(context.Background(), ReadyOptions{Dir: dir}))["builds"]; got != Pass {
+		t.Fatalf("builds = %q", got)
+	}
+	if _, err := os.Stat(bin); err == nil {
+		t.Fatal("the builds check left a binary in the repo")
+	}
+	if err := writeGate(dir); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := exec.Command("sh", filepath.Join(dir, "gate.sh")).CombinedOutput(); err != nil {
+		t.Fatalf("gate.sh: %v\n%s", err, out)
+	}
+	if _, err := os.Stat(bin); err == nil {
+		t.Fatal("the generated gate.sh left a binary in the repo")
 	}
 }

@@ -3,7 +3,8 @@
 Generated from `internal/config`. Do not edit by hand.
 
 Layers, lowest to highest precedence: builtin, org, team, repo, env, flags.
-Each key is a path in `.factory/factory.yaml`, the flag `--<key>`, and the variable `FACTORY_<KEY>` with dots as underscores.
+Each key is a path in `.factory/factory.yaml` and the variable `FACTORY_<KEY>` with dots as underscores.
+The flags layer has one key: `slots`, set by `factory run --slots`.
 Keys under `models.` are open: any tier name takes a string.
 
 | Key | Type | Default | Layer rule |
