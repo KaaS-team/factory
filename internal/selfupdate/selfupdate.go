@@ -70,9 +70,10 @@ func Check(ctx context.Context, current string, src Source) (Release, bool, erro
 
 func parseVersion(v string) bool { return versionRe.MatchString(v) && semver.IsValid(v) }
 
-// AssetName is the archive name of a release for one platform.
-func AssetName(version, goos, goarch string) string {
-	return fmt.Sprintf("%s_%s_%s_%s.tar.gz", binaryName, strings.TrimPrefix(version, "v"), goos, goarch)
+// AssetName is the archive name of a release for one platform. It carries no version: the
+// goreleaser name_template is factory_{{ .Os }}_{{ .Arch }} (TestAssetNameMatchesGoreleaser).
+func AssetName(goos, goarch string) string {
+	return fmt.Sprintf("%s_%s_%s.tar.gz", binaryName, goos, goarch)
 }
 
 // Apply downloads the release archive for goos/goarch (the running platform
@@ -120,7 +121,7 @@ func ApplyVerified(ctx context.Context, rel Release, src Source, exe, goos, goar
 		}
 		exe = p
 	}
-	name := AssetName(rel.Version, goos, goarch)
+	name := AssetName(goos, goarch)
 	sums, err := src.Asset(ctx, rel.Version, checksumsName)
 	if err != nil {
 		return fmt.Errorf("download checksums: %w", err)

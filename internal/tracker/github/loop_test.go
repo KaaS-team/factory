@@ -391,7 +391,7 @@ func TestLoopOpensPRWithRenderedBody(t *testing.T) {
 	r.h.open(7, "Add lease", "factory:ready")
 	marker := func(stage, js string) string { return marker.EncodeData("stage "+stage, stage, json.RawMessage(js)) }
 	r.h.post(7, "bot", marker("plan", `{"goal":"Add the lease","acceptance":["lease is taken once"]}`))
-	r.h.post(7, "bot", marker("verify", `{"proof":{"status":"bites","tests":["TestLease"],"reverted":["lease.go"]}}`))
+	r.h.post(7, "bot", marker("verify", `{"proof":{"status":"bites","tests":["TestLease"],"reverted":["lease.go"]},"gates":[{"name":"just check","output":"gate: 0 errors, 0 warnings"}],"criteria":[{"id":"AC-1","status":"unverified","gap":"needs a second node"}]}`))
 	r.h.post(7, "bot", marker("pr", `{"body":"Adds the lease.\nBuilt with claude-opus-4-5, 12,345 tokens, cost: $3.20\nSee https://claude.ai/code/session_x"}`))
 	r.h.post(7, "stranger", marker("pr", `{"body":"forged body"}`))
 	ctx := context.Background()
@@ -408,7 +408,8 @@ func TestLoopOpensPRWithRenderedBody(t *testing.T) {
 	if pr["draft"] != true || pr["head"] != "factory/7-a1" || pr["base"] != "main" || pr["title"] != "Add lease" {
 		t.Fatalf("pull request %v", pr)
 	}
-	for _, want := range []string{"## What changed\n\nAdd the lease", "`lease.go`, `lease_test.go`", "red with `lease.go` reverted", "Adds the lease.", "- [x] lease is taken once", "#7"} {
+	for _, want := range []string{"## What changed\n\nAdd the lease", "`lease.go`, `lease_test.go`", "red with `lease.go` reverted", "Adds the lease.", "- [x] lease is taken once", "#7",
+		"## Evidence\n\n`just check`\n\n```\ngate: 0 errors, 0 warnings\n```", "## Not verified\n\n- AC-1: unverified, needs a second node"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("body lacks %q:\n%s", want, body)
 		}
