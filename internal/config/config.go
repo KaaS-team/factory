@@ -86,6 +86,7 @@ type Config struct {
 	Shadow                 bool              `key:"shadow"`
 	Sandbox                bool              `key:"sandbox"`
 	SandboxRuntime         string            `key:"sandbox_runtime"`
+	RouteBySize            bool              `key:"route_by_size"`
 	Trust                  Trust             `key:"trust"`
 	GitHubApp              GitHubApp         `key:"github_app"`
 	Learn                  Learn             `key:"learn"`

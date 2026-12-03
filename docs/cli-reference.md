@@ -628,6 +628,7 @@ Run the check packs in .factory/checks against the uncommitted changes, edits re
 | Flag | Type | Default | Description |
 |---|---|---|---|
 | `--base` | string | `` | ref the prompt's diff starts from (empty: only the uncommitted changes) |
+| `--second` | bool | `false` | also review each check with a fresh session of an installed agent from another model family |
 | `--timeout` | duration | `10m0s` | limit per check |
 
 ## factory review-dismiss
