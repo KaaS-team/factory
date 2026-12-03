@@ -31,6 +31,8 @@ var pendingWiring = map[string]string{
 	"internal/dispatch/broker":  "per-action credential broker: wire into the sandbox session start",
 	"internal/eval/judgecache":  "judge verdict cache: wire into `factory eval`",
 	"internal/eval/replay":      "recorded eval replay: wire into `factory eval`",
+	"internal/intake":           "Slack approval buttons: serve from `factory serve` with the notify config",
+	"internal/notify":           "chat, email, webhook and paging alerts: wire into `factory run` and config",
 	"internal/gate/lintdelta":   "lint-delta edit gate: wire into the build gate",
 	"internal/graph/scanedit":   "scan and edit workflow: wire into `factory workflow`",
 	"internal/observe/sampling": "trace sampling and OTLP usage mapping: wire into the observer",
