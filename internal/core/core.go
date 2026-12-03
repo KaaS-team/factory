@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/KaaS-team/factory/internal/api"
+	"github.com/KaaS-team/factory/internal/events"
 	"github.com/KaaS-team/factory/internal/graph"
 	"github.com/KaaS-team/factory/internal/graph/interrupt"
 	"github.com/KaaS-team/factory/internal/mergeq"
@@ -66,6 +67,16 @@ type Deps struct {
 	Clock      Clock // RealClock when nil
 	OnError    func(error)
 	Log        *eventlog.Store // step log replayed on restart; nil keeps none
+	// Output carries each session's raw output from the dispatcher; the core publishes every chunk
+	// as an events.KindOutput event. Nil publishes none.
+	Output *events.Relay
+	// Diffs reads an attempt's diff for Core.Diff. Nil serves no diff.
+	Diffs Diffs
+}
+
+// Diffs reads the unified diff of one attempt's branch against its base.
+type Diffs interface {
+	Diff(ctx context.Context, id api.TicketID, attempt int, branch, base string) (string, error)
 }
 
 // Config holds the loop settings.
@@ -138,12 +149,16 @@ func New(d Deps, cfg Config) (*Core, error) {
 	if cfg.Reconcile.MaxAttempts <= 0 {
 		cfg.Reconcile.MaxAttempts = 3
 	}
-	return &Core{
+	c := &Core{
 		d: d, cfg: cfg, hub: newHub(cfg.EventBuffer, d.Clock.Now),
 		attempts: map[api.TicketID]int{}, lastPush: map[api.TicketID]time.Time{},
 		lastObs: map[api.TicketID]api.Observation{}, sessions: map[api.TicketID]api.Session{},
 		warned: map[api.TicketID]bool{}, parked: map[api.TicketID]bool{}, stages: map[api.TicketID]*stageRun{}, tickets: map[api.TicketID]api.Ticket{},
-	}, nil
+	}
+	if d.Output != nil {
+		d.Output.Connect(c.publishOutput)
+	}
+	return c, nil
 }
 
 func (c *Core) report(err error) {

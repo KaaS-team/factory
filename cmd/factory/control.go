@@ -24,6 +24,7 @@ import (
 	"github.com/KaaS-team/factory/internal/dispatch/shadow"
 	"github.com/KaaS-team/factory/internal/dispatch/spend"
 	"github.com/KaaS-team/factory/internal/dispatch/untrusted"
+	"github.com/KaaS-team/factory/internal/events"
 	"github.com/KaaS-team/factory/internal/githubauth"
 	"github.com/KaaS-team/factory/internal/mergeq"
 	"github.com/KaaS-team/factory/internal/mergeq/wire"
@@ -438,16 +439,26 @@ func buildTracker(c config.Config) (api.Tracker, error) {
 }
 
 func buildDispatcher(ctx context.Context, c config.Config) (api.Dispatcher, error) {
+	d, _, _, err := buildDispatcherViews(ctx, c)
+	return d, err
+}
+
+// buildDispatcherViews is buildDispatcher plus the run page's sources from runViews.
+func buildDispatcherViews(ctx context.Context, c config.Config) (api.Dispatcher, *events.Relay, core.Diffs, error) {
 	f, err := pick("dispatcher", c.Dispatcher, dispatchers)
 	if err != nil {
-		return nil, err
+		return nil, nil, nil, err
 	}
 	d, err := f(ctx, c)
 	if err != nil {
-		return nil, err
+		return nil, nil, nil, err
+	}
+	relay, diffs, err := runViews(d)
+	if err != nil {
+		return nil, nil, nil, err
 	}
 	configureBudget()
-	return policygate.Wrap(spend.Wrap(d)), nil
+	return policygate.Wrap(spend.Wrap(d)), relay, diffs, nil
 }
 
 func buildDeps(c config.Config) (core.Deps, error) {
@@ -456,7 +467,7 @@ func buildDeps(c config.Config) (core.Deps, error) {
 		return core.Deps{}, err
 	}
 	// The dispatcher lives as long as the process; its context is cancelled when the process ends.
-	disp, err := buildDispatcher(context.Background(), c)
+	disp, relay, diffs, err := buildDispatcherViews(context.Background(), c)
 	if err != nil {
 		return core.Deps{}, err
 	}
@@ -488,8 +499,32 @@ func buildDeps(c config.Config) (core.Deps, error) {
 	return core.Deps{
 		Tracker: trk, Dispatcher: recorded{disp, st, prices, &sessionModels{}}, Observer: obs, Store: st,
 		Meter: meter.New(meter.Budgets{Node: b(c.Budgets.Node), Ticket: b(c.Budgets.Ticket), TeamDay: b(c.Budgets.TeamDay)}, time.Now),
-		Queue: queue, Clock: core.RealClock{}, Log: steps,
+		Queue: queue, Clock: core.RealClock{}, Log: steps, Output: relay, Diffs: diffs,
 	}, nil
+}
+
+// outputSource is the optional dispatcher hook for a session's raw output; the local dispatcher has it.
+type outputSource interface {
+	OnOutput(func(api.TicketID, events.Chunk))
+}
+
+// runViews connects what the run page shows to the dispatcher before any wrapper hides it: the
+// agent's raw output, and the attempt's diff from the worktree the local dispatcher made.
+func runViews(disp api.Dispatcher) (*events.Relay, core.Diffs, error) {
+	relay := &events.Relay{}
+	o, ok := disp.(outputSource)
+	if !ok {
+		return relay, nil, nil
+	}
+	o.OnOutput(relay.Send)
+	if _, local := disp.(*local.Dispatcher); !local {
+		return relay, nil, nil
+	}
+	repo, err := os.Getwd()
+	if err != nil {
+		return nil, nil, err
+	}
+	return relay, worktrees(repo), nil
 }
 
 func openStore() (*store.Store, error) {

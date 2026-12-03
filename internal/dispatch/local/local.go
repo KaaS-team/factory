@@ -23,6 +23,7 @@ import (
 	"github.com/KaaS-team/factory/internal/dispatch/local/input"
 	"github.com/KaaS-team/factory/internal/dispatch/local/stuck"
 	"github.com/KaaS-team/factory/internal/dispatch/untrusted"
+	"github.com/KaaS-team/factory/internal/events"
 	"github.com/KaaS-team/factory/internal/runtime"
 	"github.com/KaaS-team/factory/pkg/sandbox"
 	"github.com/KaaS-team/factory/pkg/sandbox/remote"
@@ -129,6 +130,7 @@ type process struct {
 	dir    string
 	cfgDir string
 	guard  *untrusted.Guard
+	sink   *outSink // nil when nothing publishes output
 }
 
 // Dispatcher implements api.Dispatcher over child processes.
@@ -139,6 +141,56 @@ type Dispatcher struct {
 	mu      sync.Mutex // guards runs and pending, and nothing slow
 	runs    map[string]*process
 	pending map[string]time.Time // keys being set up, with their start
+	output  func(api.TicketID, events.Chunk)
+}
+
+// OnOutput sets where each run's raw output goes, as numbered chunks per ticket attempt: every
+// stdout line and whatever the agent writes to stderr. Runs dispatched before the call publish nothing.
+func (d *Dispatcher) OnOutput(f func(api.TicketID, events.Chunk)) {
+	d.mu.Lock()
+	d.output = f
+	d.mu.Unlock()
+}
+
+// outSink numbers one run's output chunks across both streams and hands them on in order.
+type outSink struct {
+	mu   sync.Mutex
+	seq  int
+	id   api.TicketID
+	send func(api.TicketID, events.Chunk)
+}
+
+func (o *outSink) write(stream, text string) {
+	if o == nil {
+		return
+	}
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	for _, c := range events.Split(stream, o.seq, text) {
+		o.send(o.id, c)
+		o.seq = c.Seq + 1
+	}
+}
+
+// streamWriter is an io.Writer onto one stream of an outSink.
+type streamWriter struct {
+	o      *outSink
+	stream string
+}
+
+func (w streamWriter) Write(p []byte) (int, error) {
+	w.o.write(w.stream, string(p))
+	return len(p), nil
+}
+
+// sink is a new outSink for one run, or nil when OnOutput was never set.
+func (d *Dispatcher) sink(id api.TicketID) *outSink {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.output == nil {
+		return nil
+	}
+	return &outSink{id: id, send: d.output}
 }
 
 // New returns a Dispatcher. Cancelling ctx kills every run it started.
@@ -333,13 +385,14 @@ func (d *Dispatcher) launch(ctx context.Context, b api.Brief, key string, preset
 			_ = os.RemoveAll(cfgDir)
 		}
 	}()
-	cmd, out, q, err := d.run0(runCtx, argv, dir, b.Branch, env, cfgDir, preset.Steer)
+	sink := d.sink(b.Ticket)
+	cmd, out, q, err := d.run0(runCtx, argv, dir, b.Branch, env, cfgDir, preset.Steer, sink)
 	if err != nil {
 		cancel()
 		return nil, err
 	}
 	p := &process{cmd: cmd, cancel: cancel, done: make(chan struct{}), start: d.cfg.Now(), q: q}
-	p.out, p.runCtx, p.dir, p.cfgDir, p.guard = out, runCtx, dir, cfgDir, guard
+	p.out, p.runCtx, p.dir, p.cfgDir, p.guard, p.sink = out, runCtx, dir, cfgDir, guard, sink
 	started = true
 	return p, nil
 }
@@ -395,11 +448,15 @@ func (d *Dispatcher) sandboxEnv(preset Preset) (env []string, cfgDir string, err
 	return env, cfgDir, nil
 }
 
-// run0 builds and starts the process, wiring stdout and, for a steering preset, stdin.
-func (d *Dispatcher) run0(ctx context.Context, argv []string, dir, branch string, env []string, cfgDir string, steer bool) (*exec.Cmd, io.ReadCloser, *input.Queue, error) {
+// run0 builds and starts the process, wiring stdout, stderr to sink when set and, for a steering
+// preset, stdin.
+func (d *Dispatcher) run0(ctx context.Context, argv []string, dir, branch string, env []string, cfgDir string, steer bool, sink *outSink) (*exec.Cmd, io.ReadCloser, *input.Queue, error) {
 	cmd, err := d.command(ctx, argv, dir, branch, env, cfgDir)
 	if err != nil {
 		return nil, nil, nil, err
+	}
+	if sink != nil && cmd.Stderr == nil {
+		cmd.Stderr = streamWriter{sink, events.Stderr}
 	}
 	sandbox.OwnGroup(cmd)
 	cmd.Cancel = func() error { return sandbox.KillGroup(cmd) }
@@ -449,6 +506,7 @@ func (p *process) begin(d *Dispatcher, b api.Brief, sess api.Session) {
 		// killed leader exits, and the sandbox.KillGroup below reaps whatever is left.
 		for stuckErr == nil && sc.Scan() {
 			p.usage.feed(sc.Bytes())
+			p.sink.write(events.Stdout, sc.Text()+"\n")
 			// The agent CLI re-reads its settings while it runs, so put them back at most once a second.
 			if guard != nil && d.cfg.Clock.Since(lastRestore) >= time.Second {
 				lastRestore = d.cfg.Clock.Now()

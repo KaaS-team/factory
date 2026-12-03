@@ -88,7 +88,7 @@ func (c *Core) start(ctx context.Context, t api.Ticket, attempt int) (api.Sessio
 	s, err := c.d.Dispatcher.Dispatch(ctx, c.route(api.Brief{
 		Ticket: t.ID, Attempt: attempt, Name: name,
 		Text: text, Repo: t.Repo, Base: c.cfg.Reconcile.Base,
-		Branch: fmt.Sprintf("factory/%s-a%d", t.ID, attempt), Workflow: t.Workflow, Budget: c.cfg.Budget,
+		Branch: branchOf(t.ID, attempt), Workflow: t.Workflow, Budget: c.cfg.Budget,
 	}, t))
 	if err != nil {
 		return s, err
