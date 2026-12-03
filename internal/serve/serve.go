@@ -50,7 +50,7 @@ type Options struct {
 	ApprovePlan func(ctx context.Context, goal string) error
 }
 
-// Server hosts a Core and serves /healthz, /readyz and /events.
+// Server hosts a Core and serves /healthz, /readyz, /events and /metrics.
 type Server struct {
 	core      Core
 	interval  time.Duration

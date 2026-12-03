@@ -22,6 +22,7 @@ import (
 
 	"github.com/KaaS-team/factory/ee/contract"
 	"github.com/KaaS-team/factory/internal/budget"
+	"github.com/KaaS-team/factory/internal/notify"
 )
 
 // Limit is the cap of one key. Period empty means the cap never resets.
@@ -50,6 +51,10 @@ type Config struct {
 	Now    func() time.Time // default time.Now
 	Audit  contract.Audit   // when set, a refused reserve is recorded as a run.start deny
 	Actor  string           // the Principal.ID named on that event
+	// Notify, when set, gets one KindBudget alert per limit, window and AlertAt fraction its
+	// committed spend reaches. The alert names the key, period and fraction, never an amount.
+	Notify  notify.Notifier
+	AlertAt []float64 // fractions of a limit that alert; empty means DefaultAlertAt
 }
 
 type counter struct {
@@ -61,6 +66,9 @@ type state struct {
 	Spent map[string]counter              `json:"spent"`
 	Open  map[string]contract.Reservation `json:"open"`
 	Next  int                             `json:"next"`
+	// Alerted maps "<scope>/<id>/<fraction>" to the window it last alerted in, so an alert fires
+	// once per window and not again after a restart.
+	Alerted map[string]string `json:"alerted,omitempty"`
 }
 
 // Budget implements contract.Budget.
@@ -203,18 +211,31 @@ func (b *Budget) close(id string) (contract.Reservation, error) {
 }
 
 // Commit records actual on the reservation's keys and closes it.
-func (b *Budget) Commit(_ context.Context, id string, actual contract.Micros) error {
+// A failed alert does not undo the commit; it comes back joined to the error.
+func (b *Budget) Commit(ctx context.Context, id string, actual contract.Micros) error {
 	b.mu.Lock()
-	defer b.mu.Unlock()
 	r, err := b.close(id)
 	if err != nil {
+		b.mu.Unlock()
 		return err
 	}
 	for _, k := range r.Keys {
 		c := counter{Spent: b.spent(k) + actual, Since: b.window(k)}
 		b.st.Spent[keyName(k)] = c
 	}
-	return b.save()
+	alerts := b.crossed(r.Keys)
+	err = b.save()
+	b.mu.Unlock()
+	if err != nil || b.cfg.Notify == nil {
+		return err
+	}
+	var errs []error
+	for _, m := range alerts {
+		if e := b.cfg.Notify.Notify(ctx, m); e != nil {
+			errs = append(errs, e)
+		}
+	}
+	return errors.Join(errs...)
 }
 
 // Release closes the reservation with nothing spent.
