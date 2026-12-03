@@ -12,5 +12,3 @@ Go paths. Only 0005 is still accepted.
 - [0006 Policy ceiling: hard-deny and soft-deny marks](0006-policy-deny-marks-and-ceiling.md)
 - [0007 A plan criterion the verdict omits is unverified](0007-unverified-plan-criteria.md)
 - [0008 Mutation tests are anchored to a file and a slug](0008-mutation-tests-anchored-by-slug.md)
-
-The walkthroughs in [../walkthroughs/](../walkthroughs/README.md) show these decisions in use.

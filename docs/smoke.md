@@ -35,6 +35,8 @@ pass	claude	/opt/node22/bin/claude
 pass	go	/usr/local/go/bin/go
 pass	config	loads
 pass	dispatcher	/opt/node22/bin/claude
+pass	agents	installed: claude
+pass	ci-drift	staged ci/ files match the live ones
 pass	env	no ANTHROPIC_* variable set
 ```
 
