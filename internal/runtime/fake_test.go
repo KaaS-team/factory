@@ -3,6 +3,7 @@ package runtime_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -176,7 +177,8 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		var out, errOut strings.Builder
 		err := f.Exec(ctx, parts[1], req.Argv, &out, &errOut)
 		code := 0
-		if ee, ok := err.(*remote.ExitError); ok {
+		var ee *remote.ExitError
+		if errors.As(err, &ee) {
 			code = ee.Code
 		} else if err != nil {
 			fail(err)
