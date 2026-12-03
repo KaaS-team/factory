@@ -30,6 +30,7 @@ var testOnly = map[string]string{
 // Wire one, then delete its line: the test fails if a listed package is reached.
 var pendingWiring = map[string]string{
 	"internal/api/analytics":    "analytics routes: mount in `factory serve` once an ee Identity and Authorizer are configured (F12 follow-up)",
+	"internal/dispatch/bestof":  "best-of-N attempts (G2): wire `--best-of N` into dispatch once the core can hold N sessions per ticket",
 	"internal/egress":           "policy-driven CONNECT proxy (F4): the F3 worker starts it beside the runner",
 	"internal/eval/judgecache":  "judge verdict cache: wire into `factory eval`",
 	"internal/eval/replay":      "recorded eval replay: wire into `factory eval`",
@@ -39,6 +40,7 @@ var pendingWiring = map[string]string{
 	"internal/observe/sampling": "trace sampling and OTLP usage mapping: wire into the observer",
 	"internal/packs/astgrep":    "ast-grep pack: wire into `factory pack`",
 	"internal/packs/depup":      "dependency-update tickets: wire into the cron scheduler",
+	"internal/route":            "model routing by ticket size (G2): call route.Brief where the core builds a brief",
 	"internal/queue":            "speculative batch round and post-merge revert watch (G6): wire into `factory merge`",
 	"internal/schedule":         "folder-overlap ticket order (G6): wire into the planner's pick step",
 	"internal/store/crypt":      "encrypted checkpoint store: wire into the store open path",
