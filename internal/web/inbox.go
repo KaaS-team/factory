@@ -39,6 +39,45 @@ var kindTitle = map[attention.Kind]string{
 	attention.MissingProof:       "Missing proof of work",
 }
 
+// kindBadge is the short evidence badge each kind puts on its run's board card.
+var kindBadge = map[attention.Kind]string{
+	attention.PlanApproval:       "Plan waiting",
+	attention.ExternalFailure:    "Blocked",
+	attention.BudgetStop:         "Budget stop",
+	attention.PolicyRefusal:      "Policy refused",
+	attention.ReviewDisagreement: "Reviewers split",
+	attention.MergeApproval:      "Merge waiting",
+	attention.MissingProof:       "No proof",
+}
+
+// urgency orders the inbox: a stopped run before a decision that blocks a merge, before a decision
+// that blocks a start. Lower is more urgent; TestEveryKindHasLabelsAndUrgency holds it to every kind.
+var urgency = map[attention.Kind]int{
+	attention.ExternalFailure:    0,
+	attention.BudgetStop:         0,
+	attention.PolicyRefusal:      0,
+	attention.MissingProof:       1,
+	attention.ReviewDisagreement: 1,
+	attention.MergeApproval:      2,
+	attention.PlanApproval:       3,
+}
+
+// byUrgency sorts items most urgent first, oldest first within a level. An unknown kind goes last.
+func byUrgency(items []attention.Item) {
+	rank := func(k attention.Kind) int {
+		if u, ok := urgency[k]; ok {
+			return u
+		}
+		return len(urgency)
+	}
+	slices.SortStableFunc(items, func(a, b attention.Item) int {
+		if d := rank(a.Kind) - rank(b.Kind); d != 0 {
+			return d
+		}
+		return a.Created.Compare(b.Created)
+	})
+}
+
 // kindStatus is the colour of each kind: a stop is a failure, a decision is a wait.
 func kindStatus(k attention.Kind) ui.Status {
 	switch k {
@@ -59,6 +98,7 @@ type inboxItem struct {
 	Ticket  string
 	Created string
 	Card    ui.Attention
+	CLI     string // the same decision from a terminal: factory attention resolve <id> <action>
 }
 
 type inboxView struct {
@@ -127,6 +167,7 @@ func (s *server) inbox(w http.ResponseWriter, r *http.Request) {
 	}
 	p := principal(r)
 	repos := s.repoOf(r)
+	byUrgency(items)
 	for _, it := range items {
 		c := ui.Attention{Status: kindStatus(it.Kind), Title: kindTitle[it.Kind] + " · " + it.Ticket, Body: it.Why}
 		if c.Title == " · "+it.Ticket {
@@ -142,7 +183,14 @@ func (s *server) inbox(w http.ResponseWriter, r *http.Request) {
 			}
 			c.Actions = append(c.Actions, b)
 		}
-		v.Items = append(v.Items, inboxItem{ID: it.ID, Ticket: it.Ticket, Created: it.Created.UTC().Format(time.DateTime), Card: c})
+		acts := make([]string, len(it.Actions))
+		for i, a := range it.Actions {
+			acts[i] = string(a)
+		}
+		v.Items = append(v.Items, inboxItem{
+			ID: it.ID, Ticket: it.Ticket, Created: it.Created.UTC().Format(time.DateTime), Card: c,
+			CLI: "factory attention resolve " + it.ID + " " + strings.Join(acts, "|"),
+		})
 	}
 	s.render(w, r, code, "inbox", page{Title: "Attention", Nav: "attention", Data: v})
 }
