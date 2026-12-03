@@ -13,8 +13,9 @@ import (
 	"time"
 )
 
-// EventVersion is the schema version written into every NDJSON event.
-const EventVersion = 1
+// EventVersion is the schema version written into every NDJSON event. 2 added the "output"
+// kind, raw agent output; its shape is internal/events.
+const EventVersion = 2
 
 // TicketID is a tracker-native id: "123" for GitHub, "ENG-42" for Linear/Jira.
 type TicketID string
