@@ -7,7 +7,7 @@ builds:
     binary: factory
     env:
       - CGO_ENABLED=0
-    goos: [darwin, linux]
+    goos: [darwin, linux, windows]
     goarch: [amd64, arm64]
     ldflags:
       - -s -w -X main.version={{.Version}} -X main.commit={{.Commit}} -X main.date={{.Date}}
@@ -18,7 +18,7 @@ builds:
     flags: [-tags=ee]
     env:
       - CGO_ENABLED=0
-    goos: [darwin, linux]
+    goos: [darwin, linux, windows]
     goarch: [amd64, arm64]
     ldflags:
       - -s -w -X main.version={{.Version}} -X main.commit={{.Commit}} -X main.date={{.Date}}
@@ -28,11 +28,17 @@ archives:
     ids: [factory]
     formats: [tar.gz]
     name_template: "factory_{{ .Os }}_{{ .Arch }}"
+    format_overrides:
+      - goos: windows
+        formats: [zip]
   # A separate archive name, so the brew formula and anything fetching factory_<os>_<arch> get the open build.
   - id: factory-ee
     ids: [factory-ee]
     formats: [tar.gz]
     name_template: "factory-ee_{{ .Os }}_{{ .Arch }}"
+    format_overrides:
+      - goos: windows
+        formats: [zip]
     files: [ee/LICENSE]
 
 checksum:

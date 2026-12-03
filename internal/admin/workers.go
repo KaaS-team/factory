@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/KaaS-team/factory/ee/contract"
+	"github.com/KaaS-team/factory/internal/dispatch/broker"
 	"github.com/KaaS-team/ui"
 )
 
@@ -33,6 +34,23 @@ type Workers interface {
 	Drain(id string) error
 	TTL() time.Duration
 }
+
+// FromLeaser reads and drains the broker's worker registry, the one `factory serve` hosts.
+func FromLeaser(l *broker.Leaser) Workers { return leaserWorkers{l} }
+
+type leaserWorkers struct{ l *broker.Leaser }
+
+func (w leaserWorkers) List() []WorkerInfo {
+	ws := w.l.Workers()
+	out := make([]WorkerInfo, 0, len(ws))
+	for _, s := range ws {
+		out = append(out, WorkerInfo{ID: s.ID, Pool: s.Pool, Labels: s.Labels, Caps: s.Caps, Draining: s.Draining, LastSeen: s.LastSeen, Job: s.Job})
+	}
+	return out
+}
+
+func (w leaserWorkers) Drain(id string) error { return w.l.Drain(id) }
+func (w leaserWorkers) TTL() time.Duration    { return w.l.TTL() }
 
 // Health is what the console says about a worker.
 type Health string
