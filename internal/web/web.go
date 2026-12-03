@@ -269,6 +269,7 @@ type page struct {
 	Operator bool
 	Local    bool // local mode: no sign-out button
 	Inbox    int  // open attention items, shown as the nav count
+	Full     bool // ?full=1: the page without the nav, for a shared or wall-screen link
 	Data     any
 }
 
@@ -277,6 +278,7 @@ func (s *server) render(w http.ResponseWriter, r *http.Request, code int, name s
 	p.CSRF = csrfToken(w, r)
 	p.Operator = s.opts.Operator
 	p.Local = s.opts.Identity == nil
+	p.Full = r.URL.Query().Get("full") == "1"
 	if p.Nav != "signin" && p.Nav != "error" {
 		p.Inbox = s.openCount(r)
 	}
