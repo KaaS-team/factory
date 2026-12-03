@@ -89,7 +89,7 @@ func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			code = http.StatusOK
 			w.Header().Set("Idempotent-Replayed", "true")
 		}
-		writeJSON(w, code, map[string]any{"id": c.ID, "source": c.Source, "title": c.Title})
+		writeJSON(w, code, map[string]any{"id": c.ID, "source": c.Source, "title": c.Title, "labels": c.Labels})
 	}
 }
 

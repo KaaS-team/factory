@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/KaaS-team/factory/ee/contract"
+	"github.com/KaaS-team/factory/internal/agent"
 	"github.com/KaaS-team/factory/internal/policygate"
 )
 
@@ -185,13 +186,12 @@ func ClaudeArgv(in ClaudeInput) ([]string, error) {
 	if in.ReadOnly {
 		tools = withoutEditTools(tools)
 	}
-	argv := []string{"claude", "-p", claudePrompt(in)}
-	if in.Resume != nil && in.Resume.SessionID != "" {
-		argv = append(argv, "--resume", in.Resume.SessionID, "--fork-session")
+	resume := ""
+	if in.Resume != nil {
+		resume = in.Resume.SessionID
 	}
-	argv = append(argv,
-		"--output-format", "stream-json", "--verbose",
-		"--permission-mode", "dontAsk",
+	// The head is the native Claude Code adapter's; the stage flags follow it.
+	argv := append(agent.ClaudeHead(claudePrompt(in), resume, "dontAsk"),
 		"--permission-prompts", "none",
 		"--setting-sources", "project,local",
 	)

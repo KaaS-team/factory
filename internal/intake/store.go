@@ -14,6 +14,7 @@ import (
 
 	"github.com/KaaS-team/factory/ee/contract"
 	"github.com/KaaS-team/factory/internal/api"
+	"github.com/KaaS-team/factory/internal/plan"
 )
 
 // The ticket sources. Each is a valid contract.LedgerTicket.Source.
@@ -42,6 +43,8 @@ type Created struct {
 	Body   string       `json:"body"`
 	URL    string       `json:"url,omitempty"`
 	New    bool         `json:"-"`
+	// Labels is what the spec guard set: LabelNeedsSpec, LabelBlocked, or none.
+	Labels []string `json:"labels,omitempty"`
 
 	Ledger      contract.LedgerTicket `json:"ledger"` // the run ledger's ticket block, see LedgerTicket
 	Key         string                `json:"key"`
@@ -55,6 +58,35 @@ var ErrConflict = errors.New("intake: key already used for a different request")
 // Store creates tickets idempotently.
 type Store interface {
 	Create(ctx context.Context, n NewTicket) (Created, error)
+}
+
+// The spec guard's labels. A ticket whose body has no "## Acceptance" lines gets LabelNeedsSpec; a
+// resubmission under the same key that still has none is the second strike and gets LabelBlocked.
+const (
+	LabelNeedsSpec = "needs-spec"
+	LabelBlocked   = "blocked"
+)
+
+// SpecLabels is the spec guard: the labels a ticket with body carries, given the labels it carried
+// before. Acceptance lines are read by plan.ParseGoal, the one parser the build goal uses.
+func SpecLabels(prev []string, body string) []string {
+	if len(plan.ParseGoal(body).Rows) > 0 {
+		return nil
+	}
+	if guarded(prev) {
+		return []string{LabelBlocked}
+	}
+	return []string{LabelNeedsSpec}
+}
+
+// guarded reports whether the spec guard has already struck a ticket carrying labels.
+func guarded(labels []string) bool {
+	for _, l := range labels {
+		if l == LabelNeedsSpec || l == LabelBlocked {
+			return true
+		}
+	}
+	return false
 }
 
 // LedgerTicket is the run ledger's ticket.source block for c. One resolver: every intake path
@@ -88,6 +120,11 @@ func OpenFileStore(path string) (*FileStore, error) {
 		if err := json.Unmarshal(line, &c); err != nil {
 			return nil, fmt.Errorf("intake: %s: %w", path, err)
 		}
+		// A later line for a seen key is a resubmission after the spec guard struck; it replaces the earlier one.
+		if i, ok := s.seen[c.Source+"\x00"+c.Key]; ok {
+			s.all[i] = c
+			continue
+		}
 		s.seen[c.Source+"\x00"+c.Key] = len(s.all)
 		s.all = append(s.all, c)
 	}
@@ -111,7 +148,9 @@ func splitLines(b []byte) [][]byte {
 	return out
 }
 
-// Create implements Store.
+// Create implements Store. A repeat of a key returns the ticket it made. A repeat with a different
+// fingerprint is ErrConflict, unless the spec guard struck that ticket: then it is a resubmission,
+// judged again, and a second strike blocks it.
 func (s *FileStore) Create(_ context.Context, n NewTicket) (Created, error) {
 	if n.Source == "" || n.Key == "" || n.Title == "" {
 		return Created{}, errors.New("intake: source, key and title are required")
@@ -120,6 +159,15 @@ func (s *FileStore) Create(_ context.Context, n NewTicket) (Created, error) {
 	defer s.mu.Unlock()
 	if i, ok := s.seen[n.Source+"\x00"+n.Key]; ok {
 		c := s.all[i]
+		if c.Fingerprint != n.Fingerprint && guarded(c.Labels) {
+			c.Title, c.Body, c.URL, c.Fingerprint = n.Title, n.Body, n.URL, n.Fingerprint
+			c.Labels = SpecLabels(c.Labels, n.Body)
+			if err := s.write(c); err != nil {
+				return Created{}, err
+			}
+			s.all[i] = c
+			return c, nil
+		}
 		if c.Fingerprint != n.Fingerprint {
 			return Created{}, ErrConflict
 		}
@@ -129,26 +177,33 @@ func (s *FileStore) Create(_ context.Context, n NewTicket) (Created, error) {
 	c := Created{
 		ID: api.TicketID(fmt.Sprintf("%s-%d", n.Source, countSource(s.all, n.Source)+1)), Source: n.Source,
 		Title: n.Title, Body: n.Body, URL: n.URL, Key: n.Key, Fingerprint: n.Fingerprint, At: s.now().UTC(),
+		Labels: SpecLabels(nil, n.Body),
 	}
 	c.Ledger = LedgerTicket(c)
-	if s.path != "" {
-		line, _ := json.Marshal(c)
-		f, err := os.OpenFile(s.path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
-		if err != nil {
-			return Created{}, err
-		}
-		_, werr := f.Write(append(line, '\n'))
-		if cerr := f.Close(); werr == nil {
-			werr = cerr
-		}
-		if werr != nil {
-			return Created{}, werr
-		}
+	if err := s.write(c); err != nil {
+		return Created{}, err
 	}
 	s.seen[n.Source+"\x00"+n.Key] = len(s.all)
 	s.all = append(s.all, c)
 	c.New = true
 	return c, nil
+}
+
+// write appends c to the file, when the store has one.
+func (s *FileStore) write(c Created) error {
+	if s.path == "" {
+		return nil
+	}
+	line, _ := json.Marshal(c)
+	f, err := os.OpenFile(s.path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		return err
+	}
+	_, werr := f.Write(append(line, '\n'))
+	if cerr := f.Close(); werr == nil {
+		werr = cerr
+	}
+	return werr
 }
 
 func countSource(all []Created, src string) int {
