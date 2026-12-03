@@ -120,6 +120,17 @@ Settings come from layers, lowest to highest: defaults, the org file, the team f
 file, `FACTORY_*` variables, and flags. The org layer is a ceiling. Every key is in
 [docs/config.md](docs/config.md).
 
+The `repo` key names the project in the tracker, and each tracker reads its token and address from
+the environment, never from a file:
+
+| `tracker` | `repo` holds | Variables |
+|---|---|---|
+| `github` | `owner/name` | `GITHUB_TOKEN`, or `GITHUB_APP_PRIVATE_KEY` with the `github_app` keys; `GITHUB_API_URL` |
+| `linear` | the team | `LINEAR_API_KEY`, `LINEAR_API_URL` |
+| `jira` | the project | `JIRA_API_TOKEN`, `JIRA_URL` |
+| `gitlab` | the project | `GITLAB_TOKEN`, `GITLAB_URL` |
+| `azure` | the project | `AZURE_DEVOPS_TOKEN`, `AZURE_DEVOPS_ORG_URL` |
+
 ## Links
 
 - [docs/config.md](docs/config.md) for every setting.

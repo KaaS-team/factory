@@ -60,7 +60,7 @@ The release does not publish a container image or a Helm chart yet. The chart so
 factory doctor
 ```
 
-`factory first-run --dry-run` also needs the `auditor` binary on your `PATH`; when it is missing, the
+`factory first-run --dry-run` also needs the `auditor` binary on your `PATH`; `factory doctor` warns when it is missing, and the
 error prints the install command.
 
 ## Releasing

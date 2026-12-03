@@ -93,7 +93,7 @@ func TestDoctor(t *testing.T) {
 }
 
 func TestDoctorAllGreenHasNoFailRows(t *testing.T) {
-	doctorEnv(t, map[string]string{"git": "exit 0", "gh": "exit 0", "claude": "exit 0", "go": "exit 0"})
+	doctorEnv(t, map[string]string{"git": "exit 0", "gh": "exit 0", "claude": "exit 0", "go": "exit 0", "auditor": "exit 0"})
 	out, _, err := runCLI(t, "doctor")
 	if err != nil || strings.Contains(out, "fail") || strings.Contains(out, "warn") {
 		t.Fatalf("err = %v\n%s", err, out)
@@ -139,7 +139,7 @@ func TestDoctorDispatcherPrerequisite(t *testing.T) {
 
 // TestDoctorWorkflowsLoad: doctor loads every file in .factory/workflows and fails naming the one that does not.
 func TestDoctorWorkflowsLoad(t *testing.T) {
-	doctorEnv(t, map[string]string{"git": "exit 0", "gh": "exit 0", "claude": "exit 0", "go": "exit 0"})
+	doctorEnv(t, map[string]string{"git": "exit 0", "gh": "exit 0", "claude": "exit 0", "go": "exit 0", "auditor": "exit 0"})
 	if out, _, err := runCLI(t, "doctor"); err != nil || strings.Contains(out, "workflows") {
 		t.Fatalf("no workflows dir: err = %v\n%s", err, out)
 	}
@@ -211,7 +211,7 @@ func TestCIDriftCheck(t *testing.T) {
 }
 
 func TestDoctorReportsCIDrift(t *testing.T) {
-	doctorEnv(t, map[string]string{"git": "exit 0", "gh": "exit 0", "claude": "exit 0", "go": "exit 0"})
+	doctorEnv(t, map[string]string{"git": "exit 0", "gh": "exit 0", "claude": "exit 0", "go": "exit 0", "auditor": "exit 0"})
 	if err := os.MkdirAll("ci", 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -222,4 +222,19 @@ func TestDoctorReportsCIDrift(t *testing.T) {
 	if err != nil || !strings.Contains(out, "warn\tci-drift\tci.yml (not live)") {
 		t.Fatalf("err %v, output:\n%s", err, out)
 	}
+}
+
+// TestDoctorChecksAuditor: first-run --dry-run fails without the auditor binary, so doctor names it
+// and its install command before the user gets that far.
+func TestDoctorChecksAuditor(t *testing.T) {
+	t.Setenv("PATH", t.TempDir())
+	for _, r := range runChecks() {
+		if r.Name == "auditor" {
+			if r.Status != statusWarn || !strings.Contains(r.Fix, "install it with") {
+				t.Fatalf("row = %+v", r)
+			}
+			return
+		}
+	}
+	t.Fatal("no auditor row")
 }
