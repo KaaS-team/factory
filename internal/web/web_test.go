@@ -181,6 +181,8 @@ var routeCases = map[string]routeCase{
 	"POST /runs/{id}/retry":  {method: "POST", path: "/runs/101/retry", signedOut: 401, denied: "viewer", deniedCode: 403, allowed: "bot", allowedCode: 303},
 	"POST /runs/{id}/cancel": {method: "POST", path: "/runs/101/cancel", signedOut: 401, denied: "bot", deniedCode: 403, allowed: "member", allowedCode: 303},
 	"POST /runs/{id}/steer":  {method: "POST", path: "/runs/101/steer", form: url.Values{"message": {"use the v2 client"}}, signedOut: 401, denied: "viewer", deniedCode: 403, allowed: "bot", allowedCode: 303},
+	"GET /runs/{id}/diff":    {method: "GET", path: "/runs/101/diff", signedOut: 303, denied: "web-only", deniedCode: 404, allowed: "viewer", allowedCode: 200},
+	"POST /runs/{id}/review": {method: "POST", path: "/runs/101/review", form: url.Values{"verdict": {"request_changes"}, "summary": {"tighten the loop"}}, signedOut: 401, denied: "viewer", deniedCode: 403, allowed: "member", allowedCode: 303},
 	"GET /events":            {method: "GET", path: "/events", signedOut: 401, denied: "gone", deniedCode: 401, allowed: "viewer", allowedCode: 200},
 	"GET /ticket/{id}":       {method: "GET", path: "/ticket/101", signedOut: 303, denied: "gone", deniedCode: 303, allowed: "viewer", allowedCode: 301},
 }
@@ -538,6 +540,36 @@ func TestSignIn(t *testing.T) {
 	local := Handler(newFleet(t), Options{})
 	if rec := call(t, local, "GET", "/signin", "", nil); rec.Code != http.StatusSeeOther {
 		t.Errorf("local sign-in page: %d", rec.Code)
+	}
+}
+
+// TestSignInNextStaysOnSite signs in through the real handler with each next value and checks
+// that the redirect is a path on this site: anything else lands on "/".
+func TestSignInNextStaysOnSite(t *testing.T) {
+	h := enterprise(newFleet(t))
+	for _, c := range []struct{ next, want string }{
+		{"/runs/101", "/runs/101"},
+		{"/runs/101?tab=log", "/runs/101?tab=log"},
+		{"/", "/"},
+		{"", "/"},
+		{"runs/101", "/"},
+		{"//evil.example", "/"},
+		{"///evil.example", "/"},
+		{"https://evil.example", "/"},
+		{"/\\evil.example", "/"},
+		{"/runs\\..\\..\\evil", "/"},
+		{"/\t/evil.example", "/"},
+		{"/\n/evil.example", "/"},
+		{"/\r/evil.example", "/"},
+		{"/\x00/evil.example", "/"},
+		{"/\x7f/evil.example", "/"},
+		{"/runs/101\t", "/"},
+		{"/%2F/evil.example", "/"},
+	} {
+		rec := call(t, h, "POST", "/signin?next="+url.QueryEscape(c.next), "", url.Values{"token": {"viewer"}})
+		if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != c.want {
+			t.Errorf("next=%q: %d Location %q, want %q", c.next, rec.Code, rec.Header().Get("Location"), c.want)
+		}
 	}
 }
 

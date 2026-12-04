@@ -207,3 +207,32 @@ func TestRefillSkipReasons(t *testing.T) {
 		t.Fatalf("got %v want %v", skips, want)
 	}
 }
+
+// TestRefill_FolderOverlapOrder: two tickets whose bodies name the same folder never run at once; the
+// older starts and the newer waits, while a ticket on another folder still fills a free slot.
+func TestRefill_FolderOverlapOrder(t *testing.T) {
+	older := tk("old", 0, 1)
+	older.Body = "Touch `internal/merge/merge.go`."
+	newer := tk("new", 0, 2)
+	newer.Body = "Owns `internal/merge`."
+	other := tk("other", 0, 3)
+	other.Body = "Owns `docs/guide.md`."
+	got, skips := Refill(3, Rank([]api.Ticket{newer, older, other}), nil, Locks{}, 3)
+	if want := []string{"old", "other"}; !reflect.DeepEqual(ids(got), want) {
+		t.Fatalf("picked %v, want %v", ids(got), want)
+	}
+	if len(skips) != 1 || skips[0].ID != "new" || skips[0].Reason != "waits for older old on a shared folder" {
+		t.Fatalf("skips = %+v", skips)
+	}
+	// While the older one runs, the newer still waits; once it is done (gone from both lists) the newer starts.
+	if got, _ := Refill(3, []api.Ticket{newer}, []api.Ticket{older}, Locks{}, 3); len(got) != 0 {
+		t.Fatalf("newer started beside the running older ticket: %v", ids(got))
+	}
+	if got, _ := Refill(3, []api.Ticket{newer}, nil, Locks{}, 3); !reflect.DeepEqual(ids(got), []string{"new"}) {
+		t.Fatalf("newer did not start after the older finished: %v", ids(got))
+	}
+	// A parked older ticket blocks nothing.
+	if got, _ := Refill(3, []api.Ticket{older, newer}, nil, Locks{Parked: map[api.TicketID]bool{"old": true}}, 3); !reflect.DeepEqual(ids(got), []string{"new"}) {
+		t.Fatalf("parked older ticket held the newer: %v", ids(got))
+	}
+}

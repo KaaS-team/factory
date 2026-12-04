@@ -29,8 +29,7 @@ func TestInitWritesOnlyRegisteredAdapters(t *testing.T) {
 			t.Errorf("init offers tracker %q, which no adapter is registered for", name)
 		}
 	}
-	// GitLab and Azure DevOps have adapters; init must offer them too.
-	for _, name := range []string{"gitlab", "azure"} {
+	for name := range trackers {
 		if !slices.Contains(initwiz.Trackers(), name) {
 			t.Errorf("tracker %q is registered but `factory init` does not offer it", name)
 		}

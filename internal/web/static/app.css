@@ -154,3 +154,36 @@
     border: 0;
   }
 }
+
+/* The diff review page. */
+.fw-diff {
+  padding: 0;
+  overflow-x: auto;
+  font-family: var(--ui-font-mono);
+  font-size: var(--ui-type-xs);
+}
+.fw-diff-line {
+  display: grid;
+  grid-template-columns: 3.5rem 3.5rem minmax(0, 1fr);
+}
+.fw-diff-line[data-kind='add'] {
+  background: color-mix(in srgb, var(--ui-pass) 12%, transparent);
+}
+.fw-diff-line[data-kind='del'] {
+  background: color-mix(in srgb, var(--ui-fail) 12%, transparent);
+}
+.fw-diff-line[data-kind='hunk'] {
+  color: var(--ui-muted);
+}
+.fw-diff-num {
+  padding: 0 0.5rem;
+  text-align: right;
+  color: var(--ui-muted);
+  user-select: none;
+}
+.fw-diff-code code {
+  white-space: pre;
+}
+.fw-diff-comment textarea {
+  width: 100%;
+}
