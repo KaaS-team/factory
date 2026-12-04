@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/smtp"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -56,7 +57,7 @@ func TestSlackPostsTextAndApprovalButtons(t *testing.T) {
 	}
 	for _, id := range []string{ActionApprove, ActionReject} {
 		got, err := ParseToken(key, ids[id])
-		if err != nil || got != *a {
+		if err != nil || !reflect.DeepEqual(got, *a) {
 			t.Fatalf("%s button carries %+v, %v", id, got, err)
 		}
 	}

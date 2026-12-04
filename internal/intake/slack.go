@@ -183,7 +183,7 @@ func (p Poster) Reply(ctx context.Context, channel, threadTS, text string) error
 	return nil
 }
 
-// SlackActions serves Slack's interactivity request URL: the Approve or Reject button a
+// SlackActions serves Slack's interactivity request URL: the Approve, Reject, Retry or Dismiss button a
 // notify.Slack approval message carried. It checks the request with VerifySlack, checks the
 // button's signed token, and hands the answer to notify.Resolver, which closes the same attention
 // item the web inbox closes.
@@ -234,7 +234,7 @@ func (s *SlackActions) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	act := p.Actions[0]
-	d, ok := map[string]attention.Action{notify.ActionApprove: attention.Approve, notify.ActionReject: attention.Reject}[act.ActionID]
+	d, ok := notify.SlackAction(act.ActionID)
 	if !ok {
 		actionReply(w, http.StatusBadRequest, "bad_request", "unknown action")
 		return
@@ -250,14 +250,18 @@ func (s *SlackActions) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		actionReply(w, http.StatusForbidden, "not_allowed", "you may not answer this approval")
 	case errors.Is(err, notify.ErrStale):
 		actionReply(w, http.StatusConflict, "stale", "the PR changed after this approval was requested; approve the new request")
+	case errors.Is(err, notify.ErrNotOffered), errors.Is(err, attention.ErrNotAllowed):
+		actionReply(w, http.StatusBadRequest, "not_offered", "that item does not take this action")
 	case errors.Is(err, attention.ErrNotFound):
 		actionReply(w, http.StatusNotFound, "not_found", "that item is closed or does not exist")
 	case err != nil:
 		actionReply(w, http.StatusBadGateway, "resolve_failed", "the approval could not be applied")
 	case d == attention.Approve:
 		actionReply(w, http.StatusOK, "", "approved "+pr+" at "+a.SHA[:min(len(a.SHA), 12)])
-	default:
+	case d == attention.Reject:
 		actionReply(w, http.StatusOK, "", "rejected "+pr)
+	default:
+		actionReply(w, http.StatusOK, "", string(d)+" recorded for "+pr)
 	}
 }
 

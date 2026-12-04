@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/smtp"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -184,8 +185,9 @@ func (n *notifier) tick(ctx context.Context, c api.Control) {
 	}
 }
 
-// askApprovals sends one approval request per open merge_approval item that links a GitHub PR,
-// pinned to the PR's head SHA now: a later push makes a chat answer stale.
+// askApprovals sends one chat request per open item that links a GitHub PR and is a merge_approval
+// or offers Retry or Dismiss, pinned to the PR's head SHA now: a later push makes an Approve stale.
+// The buttons are the item's own actions.
 func (n *notifier) askApprovals(ctx context.Context) error {
 	st, err := attention.Open(n.items)
 	if err != nil {
@@ -197,7 +199,7 @@ func (n *notifier) askApprovals(ctx context.Context) error {
 	}
 	var errs []error
 	for _, it := range items {
-		if it.Kind != attention.MergeApproval {
+		if it.Kind != attention.MergeApproval && !slices.Contains(it.Actions, attention.Retry) && !slices.Contains(it.Actions, attention.Dismiss) {
 			continue
 		}
 		n.mu.Lock()
@@ -215,9 +217,14 @@ func (n *notifier) askApprovals(ctx context.Context) error {
 			errs = append(errs, fmt.Errorf("head of %s#%d: %w", repo, pr, err))
 			continue
 		}
+		title := fmt.Sprintf("%s#%d waits on a merge approval", repo, pr)
+		var offered []attention.Action
+		if it.Kind != attention.MergeApproval {
+			title, offered = fmt.Sprintf("%s#%d needs you: %s", repo, pr, it.Kind), it.Actions
+		}
 		m := notify.Message{Kind: notify.KindApproval, Severity: notify.Warning, Ticket: api.TicketID(it.Ticket),
-			Title: fmt.Sprintf("%s#%d waits on a merge approval", repo, pr), Text: it.Why,
-			Approval: &notify.Approval{Item: it.ID, Repo: repo, PR: pr, SHA: sha}}
+			Title: title, Text: it.Why,
+			Approval: &notify.Approval{Item: it.ID, Repo: repo, PR: pr, SHA: sha, Actions: offered}}
 		if err := n.out.Notify(ctx, m); err != nil {
 			errs = append(errs, err)
 		}
