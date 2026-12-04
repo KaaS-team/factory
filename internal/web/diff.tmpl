@@ -1,0 +1,21 @@
+{{/* diff: the review page for one run's diff, with line comments, approve and request changes. Data: page with diffView. */}}
+{{define "diff"}}{{$v := .Data}}{{$id := $v.Slot.Ticket.ID}}<nav class="ui-breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Board</a></li><li><a href="/runs/{{$id}}">{{$id}}</a></li><li aria-current="page">Review</li></ol></nav>
+<header class="ui-page-header"><div><h1><span class="ui-mono ui-muted">{{$id}}</span> {{$v.Slot.Ticket.Title}}</h1>
+<div class="ui-row fw-run-meta">{{with $v.Slot.Ticket.Repo}}<span class="ui-muted">{{.}}</span>{{end}}{{with $v.Slot.Session}}<span class="ui-muted">Attempt {{.Attempt}}</span>{{end}}</div></div></header>
+{{with $v.Done}}<div class="ui-attention" role="status" data-status="pass"><p class="ui-attention-title">{{.}}</p></div>{{end}}
+<form method="post" action="/runs/{{$id}}/review" class="ui-stack fw-review">
+<input type="hidden" name="csrf" value="{{$.CSRF}}">
+{{if not $v.Served}}{{template "empty" (empty "No diff here" "This factory does not serve diffs. Open the pull request to read the change.")}}
+{{else if $v.Err}}<div class="ui-attention" role="alert" data-status="fail"><p class="ui-attention-title">Diff unavailable</p><p class="ui-attention-body">{{$v.Err}}</p></div>
+{{else if not $v.Files}}{{template "empty" (empty "No changes yet" "The agent has not pushed a change to review.")}}
+{{else}}{{if $v.Truncated}}<div class="ui-attention" role="status" data-status="wait"><p class="ui-attention-title">The diff is too large to show in full</p><p class="ui-attention-body">The rest is in the pull request.</p></div>{{end}}
+{{range $v.Files}}<section class="ui-card" aria-label="{{.Path}}"><header class="ui-card-header"><h2 class="ui-mono">{{.Path}}</h2><span class="ui-muted ui-num">+{{.Add}} −{{.Del}}</span></header>
+<div class="ui-card-body fw-diff" role="table" aria-label="Changes to {{.Path}}">{{range .Lines}}<div class="fw-diff-line" role="row" data-kind="{{.Kind}}"><span class="fw-diff-num ui-num" role="cell">{{if .Old}}{{.Old}}{{end}}</span><span class="fw-diff-num ui-num" role="cell">{{if .New}}{{.New}}{{end}}</span><span class="fw-diff-code" role="cell"><code>{{.Text}}</code>{{if and .Field $v.CanComment}}<details class="fw-diff-comment"><summary>Comment</summary><label class="ui-visually-hidden" for="{{.Field}}">Comment on line {{.New}}</label><textarea id="{{.Field}}" name="{{.Field}}" rows="2" maxlength="4000"></textarea></details>{{end}}</span></div>{{end}}</div></section>
+{{end}}{{end}}
+<section class="ui-card"><header class="ui-card-header"><h2>Review</h2></header><div class="ui-card-body ui-stack" data-gap="sm">
+{{if $v.CanComment}}<label for="summary">Summary</label><textarea id="summary" name="summary" rows="3" maxlength="4000" placeholder="What should the agent change overall?"></textarea>
+<div class="ui-row"><button class="ui-button" type="submit" name="verdict" value="request_changes" data-variant="primary">Request changes</button>{{if $v.CanApprove}}<button class="ui-button" type="submit" name="verdict" value="approve">Approve</button>{{end}}</div>
+<p class="ui-muted fw-hint">The agent reads your summary and every line comment on its next step.</p>
+{{else if $v.Finished}}<p class="ui-muted">This run has finished.</p>{{else}}<p class="ui-muted">{{or $v.ActionsNote "The run has not started. Review it once a session is running."}}</p>{{end}}
+</div></section>
+</form>{{end}}
