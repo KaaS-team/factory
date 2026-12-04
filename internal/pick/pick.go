@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/KaaS-team/factory/internal/api"
+	"github.com/KaaS-team/factory/internal/schedule"
 )
 
 // Locks is what is held besides the running tickets themselves.
@@ -93,7 +94,8 @@ type holder struct {
 // tickets, none with an unmerged blocker, none already running, and none whose
 // Files overlap a running ticket, a held lock or an earlier pick, unless both
 // tickets have a branch in locks.Branches and locks.Merge reports no conflict
-// between them (a Merge error counts as a conflict). A skipped ticket is not
+// between them (a Merge error counts as a conflict), and none whose body names
+// a backticked folder an older open ticket's body names. A skipped ticket is not
 // dropped; the caller offers it next tick.
 func Refill(free int, ranked []api.Ticket, running []api.Ticket, locks Locks, firesLeft int) ([]api.Ticket, []Skip) {
 	limit := min(free, firesLeft)
@@ -102,6 +104,7 @@ func Refill(free int, ranked []api.Ticket, running []api.Ticket, locks Locks, fi
 		return out, nil
 	}
 	held, open, isRunning := startState(running, ranked, locks)
+	folderWait := folderBlockers(running, ranked, locks)
 	var skips []Skip
 	perRepo := map[string]int{}
 	if f := locks.Fair; f != nil {
@@ -127,6 +130,10 @@ func Refill(free int, ranked []api.Ticket, running []api.Ticket, locks Locks, fi
 		}
 		if b := blocker(t, open); b != "" {
 			skips = append(skips, Skip{t.ID, "blocked by " + string(b)})
+			continue
+		}
+		if b := folderWait[t.ID]; b != "" {
+			skips = append(skips, Skip{t.ID, "waits for older " + b + " on a shared folder"})
 			continue
 		}
 		if why := overlap(t, locks, held); why != "" {
@@ -187,6 +194,26 @@ func overlap(t api.Ticket, locks Locks, held []holder) string {
 		}
 	}
 	return ""
+}
+
+// folderBlockers maps each open ticket to the oldest open ticket whose body names an overlapping
+// folder in backticks (internal/schedule). The newer one waits until the older one is done, so two
+// tickets on one folder never run at once. Parked tickets block nothing.
+func folderBlockers(running, ranked []api.Ticket, locks Locks) map[api.TicketID]string {
+	var ts []schedule.Ticket
+	seen := map[api.TicketID]bool{}
+	for _, t := range append(append([]api.Ticket{}, running...), ranked...) {
+		if seen[t.ID] || locks.Parked[t.ID] {
+			continue
+		}
+		seen[t.ID] = true
+		ts = append(ts, schedule.Ticket{ID: string(t.ID), Created: t.CreatedAt, Body: t.Body})
+	}
+	out := map[api.TicketID]string{}
+	for id, bs := range schedule.Blockers(ts) {
+		out[api.TicketID(id)] = bs[0]
+	}
+	return out
 }
 
 func blocker(t api.Ticket, open map[api.TicketID]bool) api.TicketID {

@@ -261,3 +261,18 @@ func TestRunSavesWorkflowCheckpoints(t *testing.T) {
 		t.Fatalf("latest checkpoint node = %q (err %v), want %q", s.Node, err, graph.End)
 	}
 }
+
+// TestRunRoutesBySize: with route_by_size on, a stage with no tier runs on the model internal/route
+// picks for the ticket's size; with it off (the default) the brief carries no model.
+func TestRunRoutesBySize(t *testing.T) {
+	tk := api.Ticket{ID: "1", Title: "one", Body: "## Acceptance\n- AC-1: it works\n", Repo: "a/b"}
+	for _, tc := range []struct{ cfg, want string }{
+		{`{"repo":"a/b","route_by_size":true}`, "sonnet"},
+		{`{"repo":"a/b"}`, ""},
+	} {
+		got := steps(runStages(t, map[string]string{".factory/config.json": tc.cfg}, tk, 0, api.PhaseDone))
+		if len(got) == 0 || got[0] != (step{"build", 1, tc.want}) {
+			t.Fatalf("%s: briefs %+v, want build on %q", tc.cfg, got, tc.want)
+		}
+	}
+}

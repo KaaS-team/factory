@@ -27,6 +27,7 @@ func (l loopDispatcher) Dispatch(ctx context.Context, b api.Brief) (api.Session,
 			return api.Session{}, err
 		}
 	}
+	b = l.c.route(b, l.c.tickets[b.Ticket])
 	name, err := brief.Name(b.Ticket, b.Attempt)
 	if err != nil {
 		return api.Session{}, err
