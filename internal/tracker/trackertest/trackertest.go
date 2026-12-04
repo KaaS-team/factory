@@ -1,5 +1,6 @@
 // Package trackertest is the conformance suite every api.Tracker adapter runs against its fake
-// server: github, linear, jira, gitlab and azure each call Run from a test in their own package.
+// server: github, linear, jira, gitlab, azure, plane, asana and clickup each call Run from a test in
+// their own package.
 // It checks the behaviour the loop relies on, whatever the vendor: the ready read, ticket reads,
 // comment publishing, phase moves and, where implemented, the restart read and the spend ledger.
 package trackertest
