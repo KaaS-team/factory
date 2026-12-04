@@ -54,17 +54,17 @@ func TestDashboardShowsAttention(t *testing.T) {
 		}
 	})
 
-	inbox := get(t, base+"/attention")
+	inbox := getURL(t, base+"/attention")
 	b, p := strings.Index(inbox, "Stopped at its budget"), strings.Index(inbox, "Plan to approve")
 	if b < 0 || p < 0 || b > p {
 		t.Errorf("inbox: want the budget stop listed before the plan approval, got budget at %d, plan at %d\n%s", b, p, inbox)
 	}
-	if board := get(t, base+"/"); !strings.Contains(board, "Plan waiting") {
+	if board := getURL(t, base+"/"); !strings.Contains(board, "Plan waiting") {
 		t.Errorf("board: want the Plan waiting badge on ticket 101\n%s", board)
 	}
 }
 
-func get(t *testing.T, url string) string {
+func getURL(t *testing.T, url string) string {
 	t.Helper()
 	resp, err := http.Get(url)
 	if err != nil {
