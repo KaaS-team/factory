@@ -156,6 +156,8 @@ func TestQuickstartRuns(t *testing.T) {
 		}
 	}
 	run("git", "init", "-q")
+	// The repository a user automates has a remote; init takes owner/name from it.
+	run("git", "remote", "add", "origin", "https://github.com/acme/app.git")
 
 	ran := 0
 	for _, l := range blocks(quickstart(t), "sh") {
@@ -163,12 +165,8 @@ func TestQuickstartRuns(t *testing.T) {
 		if len(f) < 2 || f[0] != "factory" {
 			continue
 		}
-		args := f[1:]
-		if args[0] == "init" {
-			// The README form asks questions on a terminal; a test has none.
-			args = append(args, "--yes", "--tracker", "github")
-		}
-		run(factoryBin, args...)
+		// Each line runs as written: an init line without --yes fails here, as it does in any script.
+		run(factoryBin, f[1:]...)
 		ran++
 	}
 	if ran != 3 {

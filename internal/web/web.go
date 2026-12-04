@@ -88,6 +88,7 @@ func Handler(ctl api.Control, opts Options) http.Handler {
 	}
 	t := template.Must(ui.Partials.Clone())
 	template.Must(t.Funcs(funcs).ParseFS(templateFS, "templates/*.tmpl"))
+	template.Must(t.ParseFS(diffFS, "diff.tmpl"))
 	s := &server{ctl: ctl, opts: opts, tpl: t}
 	mux := http.NewServeMux()
 	for _, r := range s.routes() {
@@ -126,6 +127,8 @@ func (s *server) routes() []route {
 		auth("POST /runs/{id}/retry", s.act(contract.ActionRunRetry)),
 		auth("POST /runs/{id}/cancel", s.act(contract.ActionRunCancel)),
 		auth("POST /runs/{id}/steer", s.act(contract.ActionRunSteer)),
+		auth("GET /runs/{id}/diff", s.diff),
+		auth("POST /runs/{id}/review", s.review),
 		auth("GET /events", s.events),
 		auth("GET /ticket/{id}", s.legacyTicket),
 	}

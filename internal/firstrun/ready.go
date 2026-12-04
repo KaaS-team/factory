@@ -96,7 +96,7 @@ func CheckReady(ctx context.Context, o ReadyOptions) Ready {
 	}
 	r := Ready{Dir: dir}
 	r.Checks = append(r.Checks,
-		stepCheck(ctx, dir, run, "builds", "go", "build", "./..."),
+		stepCheck(ctx, dir, run, "builds", "go", "build", "-o", os.DevNull, "./..."), // -o: never leave a binary in the repo
 		stepCheck(ctx, dir, run, "tests run", "go", "test", "./..."),
 		agentsCheck(dir),
 		gateCheck(dir),
@@ -260,7 +260,7 @@ cd "$(dirname "$0")"
 test -z "$(gofmt -l .)" || { echo "gofmt needed:"; gofmt -l .; exit 1; }
 go vet ./...
 go test ./...
-go build ./...
+go build -o /dev/null ./...
 `, 0o755)
 }
 

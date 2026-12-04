@@ -14,6 +14,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/KaaS-team/factory/internal/agent"
 	"github.com/KaaS-team/factory/internal/dispatch/local"
 	"github.com/KaaS-team/factory/internal/packs/checkmd"
 	"github.com/KaaS-team/factory/internal/review"
@@ -28,6 +29,19 @@ const checksDir = ".factory/checks"
 
 // reviewAgent is the agent each check runs under; tests replace it.
 var reviewAgent review.Agent = claudeAgent{bin: "claude"}
+
+// reviewBuilder is the agent name behind reviewAgent, the family a --second reviewer must differ from.
+const reviewBuilder = "claude"
+
+// secondReviewer picks the --second reviewer: a fresh, read-only session of the first installed agent
+// outside the builder's model family. Tests replace it.
+var secondReviewer = func(builder string) (review.Agent, error) {
+	var installed []string
+	for _, f := range agent.Detect(exec.LookPath) {
+		installed = append(installed, f.Name)
+	}
+	return review.OtherFamily(builder, installed)
+}
 
 // claudeAgent runs one check as a build-stage turn of the operator's own agent binary in the
 // check's worktree, so it can edit there. Nothing leaves the worktree: the edits come back as a patch.
@@ -112,6 +126,7 @@ func (s packSource) changed(ctx context.Context) ([]string, error) {
 func reviewCmd() *cobra.Command {
 	var base string
 	var timeout time.Duration
+	var second bool
 	cmd := &cobra.Command{
 		Use:   "review",
 		Short: "Run the check packs in " + checksDir + " against the uncommitted changes, edits returned as patches",
@@ -121,12 +136,19 @@ func reviewCmd() *cobra.Command {
 			if l, err := loadConfig(nil); err == nil {
 				budget = l.Config.Budgets.Node
 			}
-			agent := reviewAgent
-			if c, ok := agent.(claudeAgent); ok {
+			first := reviewAgent
+			if c, ok := first.(claudeAgent); ok {
 				c.budget = budget
-				agent = c
+				first = c
 			}
-			res, err := review.Runner{Repo: ".", Source: packSource{repo: "."}, Agent: agent, Base: base, Timeout: timeout, RulesPath: os.Getenv("FACTORY_REVIEW_RULES")}.Run(cmd.Context())
+			run := review.Runner{Repo: ".", Source: packSource{repo: "."}, Agent: first, Base: base, Timeout: timeout, RulesPath: os.Getenv("FACTORY_REVIEW_RULES")}
+			if second {
+				var err error
+				if run.Second, err = secondReviewer(reviewBuilder); err != nil {
+					return err
+				}
+			}
+			res, err := run.Run(cmd.Context())
 			if err != nil {
 				return err
 			}
@@ -136,6 +158,9 @@ func reviewCmd() *cobra.Command {
 				_, _ = fmt.Fprintf(out, "%s\t%s\n", r.Status, r.Name)
 				if r.Status != review.StatusPass {
 					bad++
+				}
+				for _, f := range r.Findings {
+					_, _ = fmt.Fprintf(out, "finding\t%s:%d\t%s\t%s\n", f.File, f.Line, f.Source, f.Message)
 				}
 				if r.Patch != "" {
 					_, _ = fmt.Fprintln(out, r.Patch)
@@ -149,5 +174,6 @@ func reviewCmd() *cobra.Command {
 	}
 	cmd.Flags().StringVar(&base, "base", "", "ref the prompt's diff starts from (empty: only the uncommitted changes)")
 	cmd.Flags().DurationVar(&timeout, "timeout", 10*time.Minute, "limit per check")
+	cmd.Flags().BoolVar(&second, "second", false, "also review each check with a fresh session of an installed agent from another model family")
 	return cmd
 }

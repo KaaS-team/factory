@@ -23,7 +23,8 @@ var runtimeEnv = strings.Fields(`FACTORY_MCP_TOKEN FACTORY_A2A_TOKEN FACTORY_ALL
 	FACTORY_SCIM_TOKEN FACTORY_SMOKE_REPO FACTORY_EVAL_RERECORD FACTORY_POLICY FACTORY_ROLE FACTORY_ACTOR
 	FACTORY_OIDC_ISSUER FACTORY_OIDC_AUDIENCE FACTORY_SANDBOX_URL FACTORY_SANDBOX_TOKEN
 	FACTORY_K8S_API FACTORY_K8S_TOKEN_FILE FACTORY_K8S_CA_FILE FACTORY_K8S_NAMESPACE FACTORY_K8S_RUNTIME_URL
-	FACTORY_K8S_RUNTIME_TOKEN_FILE FACTORY_K8S_IMAGE FACTORY_K8S_SECRETS FACTORY_K8S_PROXY_URL FACTORY_K8S_PROXY_CIDR`)
+	FACTORY_K8S_RUNTIME_TOKEN_FILE FACTORY_K8S_IMAGE FACTORY_K8S_SECRETS FACTORY_K8S_PROXY_URL FACTORY_K8S_PROXY_CIDR
+	FACTORY_VERSION FACTORY_BIN_DIR FACTORY_BASE_URL FACTORY_UNAME_S FACTORY_UNAME_M`) // the last line is install.sh's
 
 // Source is the text of one file layer and the name used when an error mentions it.
 type Source struct {
@@ -200,7 +201,7 @@ func collect(raw map[string]any, allowFactoryConfig bool, label func(string) str
 
 // notFromRepo lists keys a repo's own factory.yaml may not set, because their value is a command
 // the factory runs with its credentials: anyone who can push to the repo would choose it.
-var notFromRepo = []string{"learn.sink_command", "notify.approvers"}
+var notFromRepo = []string{"learn.sink_command", "notify.approvers", "landing.test_cmd", "landing.land_cmd", "landing.ci_cmd", "landing.revert_cmd"}
 
 // rejectRepoOnly fails when the repo layer sets a key that only org, team, env or flags may set.
 func rejectRepoOnly(vals layerValues) error {

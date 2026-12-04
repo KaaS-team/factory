@@ -1,6 +1,8 @@
 package config
 
 import (
+	"os"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -28,5 +30,23 @@ func TestRuntimeEnvDoesNotHideMisspelledKey(t *testing.T) {
 	}
 	if strings.Contains(err.Error(), "mcp_token") {
 		t.Fatalf("runtime variable reported as unknown: %v", err)
+	}
+}
+
+// TestInstallScriptEnvLoads: install.sh documents FACTORY_* variables users export; left set, they
+// must not make every command fail with `env layer: unknown key`.
+func TestInstallScriptEnvLoads(t *testing.T) {
+	data, err := os.ReadFile("../../install.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := regexp.MustCompile(`FACTORY_[A-Z_]+`).FindAllString(string(data), -1)
+	if len(names) == 0 {
+		t.Fatal("install.sh names no FACTORY_ variable; the test is reading the wrong file")
+	}
+	for _, name := range names {
+		if _, err := Load(Sources{Env: []string{name + "=v9.0.0"}}); err != nil {
+			t.Errorf("Load with %s set: %v", name, err)
+		}
 	}
 }

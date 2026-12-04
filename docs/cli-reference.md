@@ -31,6 +31,16 @@ Pin a file from a GitHub repository (MIT or Apache-2.0 only) in factory.lock
 | `--kind` | string | `` | skill, agent, workflow or check (default: from the path) |
 | `--root` | string | `.` | repository root holding factory.lock and .factory/cache |
 
+## factory apply
+
+`factory apply <proposal.json> [flags]`
+
+Threat-scan an agent's proposal file and write its changes only when the scan is clean
+
+| Flag | Type | Default | Description |
+|---|---|---|---|
+| `--dir` | string | `.` | checkout to write the changes into |
+
 ## factory ask
 
 `factory ask <ticket> <question...> [flags]`
@@ -329,8 +339,8 @@ Write .factory/factory.yaml from a tier preset
 | `--force` | bool | `false` | overwrite an existing .factory/factory.yaml |
 | `--repo` | string | `` | owner/name; default from the origin remote |
 | `--tier` | string | `` | tier preset: solo, startup, scaleup, enterprise, regulated, oss |
-| `--tracker` | string | `` | tracker: github, linear, jira |
-| `--yes` | bool | `false` | run without prompts; needs --tier and --tracker |
+| `--tracker` | string | `` | tracker: github, linear, jira, gitlab, azure, plane, asana, clickup; github needs owner/name from --repo or the origin remote |
+| `--yes` | bool | `false` | run without prompts; needs --tier and --tracker (without it, init needs a terminal) |
 
 ## factory intake
 
@@ -399,6 +409,29 @@ Serve the factory to Claude Code over stdio, or over HTTP with --http (MCP)
 | `--http` | string | `` | serve streamable HTTP at /mcp on this address (default host 127.0.0.1); with FACTORY_OIDC_ISSUER and FACTORY_OIDC_AUDIENCE it requires OIDC bearer tokens; otherwise the static token is read from FACTORY_MCP_TOKEN |
 | `--read-only` | bool | `false` | serve only the read tools; write tools are refused |
 | `--resource-url` | string | `` | public URL of the /mcp endpoint, published in the protected resource metadata (default: FACTORY_OIDC_AUDIENCE when it is a URL) |
+
+## factory merge
+
+`factory merge [flags]`
+
+Run one merge queue round under the landing policy (mode off by default: lands nothing)
+
+| Flag | Type | Default | Description |
+|---|---|---|---|
+| `--changes` | string | `` | JSON list of queued changes: id, branch, files, lines, confidence, ci, approved (- for stdin) |
+| `--landing.autopilot` | string | `` | overrides config key landing.autopilot |
+| `--landing.ci_cmd` | string | `` | overrides config key landing.ci_cmd |
+| `--landing.denied` | stringSlice | `[]` | paths no landed change may touch (glob, or dir/**) |
+| `--landing.land_cmd` | string | `` | overrides config key landing.land_cmd |
+| `--landing.max_batch` | string | `` | overrides config key landing.max_batch |
+| `--landing.max_files` | string | `` | overrides config key landing.max_files |
+| `--landing.max_lines` | string | `` | overrides config key landing.max_lines |
+| `--landing.mode` | string | `` | overrides config key landing.mode |
+| `--landing.revert_cmd` | string | `` | overrides config key landing.revert_cmd |
+| `--landing.revert_watch` | string | `` | overrides config key landing.revert_watch |
+| `--landing.test_cmd` | string | `` | overrides config key landing.test_cmd |
+| `--landing.threshold` | string | `` | overrides config key landing.threshold |
+| `--landing.watch_window` | string | `` | overrides config key landing.watch_window |
 
 ## factory metrics
 
@@ -629,6 +662,7 @@ Run the check packs in .factory/checks against the uncommitted changes, edits re
 | Flag | Type | Default | Description |
 |---|---|---|---|
 | `--base` | string | `` | ref the prompt's diff starts from (empty: only the uncommitted changes) |
+| `--second` | bool | `false` | also review each check with a fresh session of an installed agent from another model family |
 | `--timeout` | duration | `10m0s` | limit per check |
 
 ## factory review-dismiss
