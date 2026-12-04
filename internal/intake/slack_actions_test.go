@@ -184,6 +184,43 @@ func TestSlackRefusesWithoutMerging(t *testing.T) {
 	}
 }
 
+// TestSlackRetryAndDismiss clicks the Retry and Dismiss buttons notify.Slack posts for an external
+// failure item and checks they close it, with the same signature and allowlist checks.
+func TestSlackRetryAndDismiss(t *testing.T) {
+	for _, d := range []struct {
+		id   string
+		want attention.Action
+	}{{notify.ActionRetry, attention.Retry}, {notify.ActionDismiss, attention.Dismiss}} {
+		f := newFixture(t, "abc")
+		it, err := f.store.Raise(attention.ExternalFailure, "T2", "CI provider is down")
+		if err != nil {
+			t.Fatal(err)
+		}
+		b := buttons(t, notify.Approval{Item: it.ID, Repo: "o/r", PR: 13, SHA: "abc", Actions: it.Actions})
+		if _, ok := b[notify.ActionApprove]; ok || b[d.id] == "" {
+			t.Fatalf("buttons %v", b)
+		}
+		h := f.handler(t)
+		if code, _ := serve(h, click("U1", d.id, b[d.id], actionClock, "wrong")); code != http.StatusUnauthorized {
+			t.Fatalf("%s bad signature: %d", d.id, code)
+		}
+		if code, _ := serve(h, click("U9", d.id, b[d.id], actionClock, actionSecret)); code != http.StatusForbidden {
+			t.Fatalf("%s stranger: %d", d.id, code)
+		}
+		if code, _ := serve(h, click("U1", notify.ActionApprove, b[d.id], actionClock, actionSecret)); code != http.StatusBadRequest {
+			t.Fatalf("approve with a %s token: %d", d.id, code)
+		}
+		code, body := serve(h, click("U1", d.id, b[d.id], actionClock, actionSecret))
+		if code != http.StatusOK || !strings.Contains(body, string(d.want)+" recorded for o/r#13") {
+			t.Fatalf("%s: code %d body %s", d.id, code, body)
+		}
+		open, _ := f.store.Open(context.Background())
+		if len(open) != 1 || open[0].ID != f.item.ID || f.land(t).Land {
+			t.Fatalf("%s: open %+v", d.id, open)
+		}
+	}
+}
+
 func TestNewSlackActionsRefusesEmptySecrets(t *testing.T) {
 	if _, err := NewSlackActions("", tokenKey, notify.Resolver{}, nil); err == nil {
 		t.Fatal("empty signing secret accepted")

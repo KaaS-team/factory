@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/KaaS-team/factory/internal/attention"
@@ -21,6 +22,18 @@ type Approval struct {
 	Repo string `json:"repo"`
 	PR   int    `json:"pr"`
 	SHA  string `json:"sha"`
+	// Actions are the buttons the message offers, from the item's allowed actions. Empty means
+	// Approve and Reject, the merge approval buttons. The token signs them, so a click on an action the
+	// message did not offer fails Resolve.
+	Actions []attention.Action `json:"actions,omitempty"`
+}
+
+// Offered returns the actions a's buttons carry.
+func (a Approval) Offered() []attention.Action {
+	if len(a.Actions) == 0 {
+		return []attention.Action{attention.Approve, attention.Reject}
+	}
+	return a.Actions
 }
 
 // Token is the approval signed with key: base64url(JSON) "." hex(HMAC-SHA256). A chat button carries
@@ -71,6 +84,7 @@ type Heads interface {
 var (
 	ErrNotAllowed = errors.New("approver is not allowed")
 	ErrStale      = errors.New("the PR head moved since the approval was requested")
+	ErrNotOffered = errors.New("the message did not offer that action")
 )
 
 // Resolver closes an approval from chat. It writes the same attention item the web inbox closes, so
@@ -82,14 +96,18 @@ type Resolver struct {
 	Allowed func(approver string) bool
 }
 
-// Resolve applies d from approver to a. Reject closes the item as rejected. Approve first checks that
-// the PR head still is a.SHA and returns ErrStale when it moved, leaving the item open.
+// Resolve applies d from approver to a. d must be one of a.Offered(), else ErrNotOffered. Reject,
+// Retry and Dismiss close the item with that action. Approve first checks that the PR head still is
+// a.SHA and returns ErrStale when it moved, leaving the item open.
 func (r Resolver) Resolve(ctx context.Context, a Approval, d attention.Action, approver string) error {
 	if r.Allowed == nil || !r.Allowed(approver) {
 		return ErrNotAllowed
 	}
+	if !slices.Contains(a.Offered(), d) {
+		return ErrNotOffered
+	}
 	switch d {
-	case attention.Reject:
+	case attention.Reject, attention.Retry, attention.Dismiss:
 	case attention.Approve:
 		head, err := r.Heads.Head(ctx, a.Repo, a.PR)
 		if err != nil {

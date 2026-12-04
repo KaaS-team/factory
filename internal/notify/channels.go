@@ -14,10 +14,13 @@ import (
 	"net/smtp"
 	"strings"
 	"time"
+
+	"github.com/KaaS-team/factory/internal/attention"
 )
 
-// Slack posts to an incoming webhook. An approval message carries Approve and Reject buttons whose
-// value is the approval's signed token; internal/intake.SlackActions reads the click.
+// Slack posts to an incoming webhook. An approval message carries one button per offered action
+// (Approve and Reject, or the item's Retry, Approve and Dismiss). Each button's value is the
+// approval's signed token; internal/intake.SlackActions reads the click.
 type Slack struct {
 	WebhookURL string
 	TokenKey   []byte // signs approval tokens; required for an approval message
@@ -28,7 +31,27 @@ type Slack struct {
 const (
 	ActionApprove = "factory_approve"
 	ActionReject  = "factory_reject"
+	ActionRetry   = "factory_retry"
+	ActionDismiss = "factory_dismiss"
 )
+
+// slackButtons maps each attention action to its Slack action id, button text and style.
+var slackButtons = map[attention.Action]struct{ id, text, style string }{
+	attention.Approve: {ActionApprove, "Approve", "primary"},
+	attention.Reject:  {ActionReject, "Reject", "danger"},
+	attention.Retry:   {ActionRetry, "Retry", "primary"},
+	attention.Dismiss: {ActionDismiss, "Dismiss", ""},
+}
+
+// SlackAction returns the attention action a Slack button's action id stands for.
+func SlackAction(id string) (attention.Action, bool) {
+	for a, b := range slackButtons {
+		if b.id == id {
+			return a, true
+		}
+	}
+	return "", false
+}
 
 // Name is "slack".
 func (Slack) Name() string { return "slack" }
@@ -42,10 +65,19 @@ func (s Slack) Notify(ctx context.Context, m Message) error {
 			return errors.New("approval message needs a token key")
 		}
 		tok := m.Approval.Token(s.TokenKey)
-		blocks = append(blocks, map[string]any{"type": "actions", "elements": []map[string]any{
-			{"type": "button", "action_id": ActionApprove, "style": "primary", "value": tok, "text": map[string]any{"type": "plain_text", "text": "Approve"}},
-			{"type": "button", "action_id": ActionReject, "style": "danger", "value": tok, "text": map[string]any{"type": "plain_text", "text": "Reject"}},
-		}})
+		var els []map[string]any
+		for _, a := range m.Approval.Offered() {
+			b, ok := slackButtons[a]
+			if !ok {
+				return fmt.Errorf("slack has no button for action %q", a)
+			}
+			el := map[string]any{"type": "button", "action_id": b.id, "value": tok, "text": map[string]any{"type": "plain_text", "text": b.text}}
+			if b.style != "" {
+				el["style"] = b.style
+			}
+			els = append(els, el)
+		}
+		blocks = append(blocks, map[string]any{"type": "actions", "elements": els})
 	}
 	return postJSON(ctx, s.Client, s.WebhookURL, map[string]any{"text": text, "blocks": blocks}, nil)
 }

@@ -9,8 +9,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"os/exec"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -52,6 +54,9 @@ type Preset struct {
 	Env  map[string]string
 	// Steer gives the agent a stdin that Steer writes to once its output has settled.
 	Steer bool
+	// Unguarded names, when set, the agent whose CLI has no per-command allowlist or spend cap:
+	// Dispatch then refuses a brief from an untrusted author and a brief with its own budget.
+	Unguarded string
 }
 
 // ClaudePreset is the `claude -p` preset. Its argv equals the TypeScript preset's.
@@ -74,7 +79,8 @@ var ClaudePlanPreset = Preset{
 // Config holds what the caller injects.
 type Config struct {
 	Worktrees     Worktrees
-	Presets       map[string]Preset // default: claude and claude-plan
+	Presets       map[string]Preset // default: claude, claude-plan, codex and codex-plan
+	Agent         string            // the preset a brief without an Agent runs on; default "claude"
 	Binary        string            // replaces argv[0] of the preset, for tests and wrappers
 	Environ       []string          // the parent environment; default os.Environ()
 	Stage         string            // default "build"
@@ -90,6 +96,10 @@ type Config struct {
 	// internal/runtime backend, started from the repo's warm image when the worktree has
 	// .factory/setup.json. Empty keeps the local choice above.
 	Runtime string
+	// SetupRepo is where the repo's box setup (runtime.SetupFile) is kept. While it has none, each
+	// run's prompt asks the agent for a draft, and the run's end adopts it through
+	// runtime.AdoptDraft. Empty asks nothing.
+	SetupRepo string
 	// CloseTimeout is how long Cancel waits after SIGINT before it kills; default 5 seconds.
 	CloseTimeout time.Duration
 	// Clock times the steer gate and the close wait; default the real clock.
@@ -199,7 +209,13 @@ func New(ctx context.Context, cfg Config) (*Dispatcher, error) {
 		return nil, errors.New("local: worktrees are required")
 	}
 	if cfg.Presets == nil {
-		cfg.Presets = map[string]Preset{"claude": ClaudePreset, "claude-plan": ClaudePlanPreset}
+		cfg.Presets = map[string]Preset{"claude": ClaudePreset, "claude-plan": ClaudePlanPreset, "codex": CodexPreset, "codex-plan": CodexPlanPreset}
+	}
+	if cfg.Agent == "" {
+		cfg.Agent = "claude"
+	}
+	if _, ok := cfg.Presets[cfg.Agent]; !ok {
+		return nil, fmt.Errorf("local: agent %q has no local preset; the local dispatcher runs %s", cfg.Agent, strings.Join(slices.Sorted(maps.Keys(cfg.Presets)), ", "))
 	}
 	if cfg.Environ == nil {
 		cfg.Environ = os.Environ()
@@ -332,7 +348,7 @@ func (d *Dispatcher) lookup(b api.Brief) (string, Preset, error) {
 	}
 	agent := b.Agent
 	if agent == "" {
-		agent = "claude"
+		agent = d.cfg.Agent
 	}
 	preset, ok := d.cfg.Presets[agent]
 	if !ok {
@@ -367,7 +383,7 @@ func (d *Dispatcher) launch(ctx context.Context, b api.Brief, key string, preset
 	if err != nil {
 		return nil, err
 	}
-	argv, guard, err := d.guard(ctx, b, dir, argv)
+	argv, guard, err := d.guard(ctx, b, preset, dir, argv)
 	if err != nil {
 		return nil, err
 	}
@@ -400,10 +416,17 @@ func (d *Dispatcher) launch(ctx context.Context, b api.Brief, key string, preset
 // argv is the preset's argv with the budget and the test binary applied.
 func (d *Dispatcher) argv(b api.Brief, preset Preset) ([]string, error) {
 	budget := b.Budget.USD
+	if preset.Unguarded != "" && budget > 0 {
+		return nil, fmt.Errorf("local: %s has no spend cap, so it cannot run a brief with a budget of $%g; run it on claude", preset.Unguarded, budget)
+	}
 	if budget <= 0 {
 		budget = defaultBudgetUSD
 	}
-	argv, err := preset.Argv(Run{Brief: b, Prompt: brief.Prompt(b.Name), Stage: d.cfg.Stage, Budget: budget})
+	prompt := brief.Prompt(b.Name)
+	if d.cfg.SetupRepo != "" {
+		prompt += runtime.Ask(d.cfg.SetupRepo)
+	}
+	argv, err := preset.Argv(Run{Brief: b, Prompt: prompt, Stage: d.cfg.Stage, Budget: budget})
 	if err != nil {
 		return nil, err
 	}
@@ -414,13 +437,16 @@ func (d *Dispatcher) argv(b api.Brief, preset Preset) ([]string, error) {
 }
 
 // guard restricts the argv and snapshots the settings for a brief whose author lacks write access.
-func (d *Dispatcher) guard(ctx context.Context, b api.Brief, dir string, argv []string) ([]string, *untrusted.Guard, error) {
+func (d *Dispatcher) guard(ctx context.Context, b api.Brief, preset Preset, dir string, argv []string) ([]string, *untrusted.Guard, error) {
 	if d.cfg.Untrusted == nil {
 		return argv, nil, nil
 	}
 	deny := d.cfg.Untrusted(ctx, b)
 	if len(deny) == 0 {
 		return argv, nil, nil
+	}
+	if preset.Unguarded != "" {
+		return nil, nil, fmt.Errorf("local: %s has no per-command allowlist, so it cannot run a brief from an author without write access; run it on claude", preset.Unguarded)
 	}
 	argv, err := untrusted.Restrict(argv, deny)
 	if err != nil {
@@ -545,6 +571,11 @@ func (p *process) finish(d *Dispatcher, b api.Brief, breach autosubmit.Reason, s
 	}
 	if cfgDir != "" {
 		_ = os.RemoveAll(cfgDir)
+	}
+	if d.cfg.SetupRepo != "" {
+		if _, err := runtime.AdoptDraft(dir, d.cfg.SetupRepo); err != nil && p.err == nil {
+			p.err = fmt.Errorf("local: box setup: %w", err)
+		}
 	}
 	p.end = d.cfg.Now()
 	if capGuard != nil && d.ctx.Err() == nil && !p.canceled.Load() && (breach != "" || p.err != nil) {
