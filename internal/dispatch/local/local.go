@@ -23,6 +23,7 @@ import (
 	"github.com/KaaS-team/factory/internal/dispatch/local/input"
 	"github.com/KaaS-team/factory/internal/dispatch/local/stuck"
 	"github.com/KaaS-team/factory/internal/dispatch/untrusted"
+	"github.com/KaaS-team/factory/internal/runtime"
 	"github.com/KaaS-team/factory/pkg/sandbox"
 	"github.com/jonboulle/clockwork"
 )
@@ -85,6 +86,10 @@ type Config struct {
 	// Runtime "remote" runs each agent in a box on the remote sandbox service (pkg/sandbox/remote),
 	// whatever Sandbox says. Empty keeps the local choice above.
 	Runtime string
+	// SetupRepo is where the repo's box setup (runtime.SetupFile) is kept. While it has none, each
+	// run's prompt asks the agent for a draft, and the run's end adopts it through
+	// runtime.AdoptDraft. Empty asks nothing.
+	SetupRepo string
 	// CloseTimeout is how long Cancel waits after SIGINT before it kills; default 5 seconds.
 	CloseTimeout time.Duration
 	// Clock times the steer gate and the close wait; default the real clock.
@@ -346,7 +351,11 @@ func (d *Dispatcher) argv(b api.Brief, preset Preset) ([]string, error) {
 	if budget <= 0 {
 		budget = defaultBudgetUSD
 	}
-	argv, err := preset.Argv(Run{Brief: b, Prompt: brief.Prompt(b.Name), Stage: d.cfg.Stage, Budget: budget})
+	prompt := brief.Prompt(b.Name)
+	if d.cfg.SetupRepo != "" {
+		prompt += runtime.Ask(d.cfg.SetupRepo)
+	}
+	argv, err := preset.Argv(Run{Brief: b, Prompt: prompt, Stage: d.cfg.Stage, Budget: budget})
 	if err != nil {
 		return nil, err
 	}
@@ -483,6 +492,11 @@ func (p *process) finish(d *Dispatcher, b api.Brief, breach autosubmit.Reason, s
 	}
 	if cfgDir != "" {
 		_ = os.RemoveAll(cfgDir)
+	}
+	if d.cfg.SetupRepo != "" {
+		if _, err := runtime.AdoptDraft(dir, d.cfg.SetupRepo); err != nil && p.err == nil {
+			p.err = fmt.Errorf("local: box setup: %w", err)
+		}
 	}
 	p.end = d.cfg.Now()
 	if capGuard != nil && d.ctx.Err() == nil && !p.canceled.Load() && (breach != "" || p.err != nil) {

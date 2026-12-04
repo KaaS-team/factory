@@ -206,3 +206,42 @@ func TestOpen(t *testing.T) {
 		t.Fatal("unknown runtime: want error")
 	}
 }
+
+func TestAdoptDraft(t *testing.T) {
+	work, repo := t.TempDir(), t.TempDir()
+	if ok, err := runtime.AdoptDraft(work, repo); ok || err != nil {
+		t.Fatalf("no draft: %v %v", ok, err)
+	}
+	if runtime.Ask(repo) == "" {
+		t.Fatal("a repo with no setup is not asked")
+	}
+	write := func(s string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Join(work, ".factory"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(work, runtime.DraftFile), []byte(s), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, bad := range []string{`{"image": ""}`, `{"image": "x", "extra": 1}`, `not json`} {
+		write(bad)
+		if ok, err := runtime.AdoptDraft(work, repo); ok || err == nil {
+			t.Fatalf("%s adopted: %v", bad, err)
+		}
+	}
+	write(`{"image": "alpine", "run": ["apk add go"]}`)
+	if ok, err := runtime.AdoptDraft(work, repo); !ok || err != nil {
+		t.Fatalf("adopt: %v %v", ok, err)
+	}
+	if runtime.Ask(repo) != "" {
+		t.Fatal("asked again after adopting")
+	}
+	write(`{"image": "debian"}`)
+	if ok, err := runtime.AdoptDraft(work, repo); ok || err != nil {
+		t.Fatalf("second draft: %v %v", ok, err)
+	}
+	if s, _, _ := runtime.LoadSetup(repo); s.Image != "alpine" {
+		t.Fatalf("setup rewritten: %+v", s)
+	}
+}
