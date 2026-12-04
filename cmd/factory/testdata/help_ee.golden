@@ -961,6 +961,7 @@ Usage:
   factory report [flags]
 
 Flags:
+      --brief          print the daily brief: merged, reverted, not merged and touched by a person (24h unless --since is set)
       --budget         print spend against each budget in .factory/budgets.yaml
       --by string      group rows by team, workflow or pack (default "team")
       --churn string   with --cost, a revert within this long after merge counts against the PR (default "14d")

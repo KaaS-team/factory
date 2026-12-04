@@ -632,6 +632,7 @@ Show tokens per merged PR, rework, human touches and cycle time (operator only)
 
 | Flag | Type | Default | Description |
 |---|---|---|---|
+| `--brief` | bool | `false` | print the daily brief: merged, reverted, not merged and touched by a person (24h unless --since is set) |
 | `--budget` | bool | `false` | print spend against each budget in .factory/budgets.yaml |
 | `--by` | string | `team` | group rows by team, workflow or pack |
 | `--churn` | string | `14d` | with --cost, a revert within this long after merge counts against the PR |
