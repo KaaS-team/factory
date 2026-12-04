@@ -73,8 +73,8 @@ var specs = []spec{
 	{key: "dispatcher", kind: kString, def: DefaultDispatcher},
 	{key: "slots", kind: kInt, ceil: ceilMax, min: 1, def: 6},
 	{key: "workflow", kind: kString, def: "feature-to-pr"},
-	// agents names coding agents from internal/agent: claude, codex, gemini, opencode, cursor. `factory
-	// doctor` fails on a name it does not know or whose binary is not on PATH.
+	// agents names coding agents from internal/agent; the first runs local stages (claude or codex).
+	// `factory doctor` fails on a name it does not know or whose binary is not on PATH.
 	{key: "agents", kind: kList, ceil: ceilSubset, def: []string{"claude"}},
 	{key: "packs", kind: kList, ceil: ceilSubset, def: []string{}},
 	{key: "budgets.node", kind: kFloat, ceil: ceilMax, def: 5.0},
