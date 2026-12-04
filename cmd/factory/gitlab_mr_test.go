@@ -59,12 +59,13 @@ func (f *fakeMRs) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		_ = json.Unmarshal(body, &in)
 		n := mrIID(p)
-		if in.SHA != f.heads[n] {
+		// Like GitLab, a merge call without sha merges whatever the head is now.
+		if in.SHA != "" && in.SHA != f.heads[n] {
 			http.Error(w, `{"message":"SHA does not match HEAD of source branch"}`, http.StatusConflict)
 			return
 		}
 		f.states[n] = "merged"
-		f.merged = append(f.merged, strings.Trim(p, "/")+"@"+in.SHA)
+		f.merged = append(f.merged, strings.Trim(p, "/")+"@"+f.heads[n])
 		write(map[string]any{"iid": n, "state": "merged"})
 	case strings.HasPrefix(p, "/merge_requests/"):
 		n := mrIID(p)
