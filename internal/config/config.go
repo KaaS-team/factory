@@ -39,6 +39,24 @@ type Trust struct {
 	Allow   []string `key:"allow"`
 }
 
+// Landing is the landing policy and hooks `factory merge` runs one queue round under. Mode off lands
+// nothing, and the post-merge revert watch runs only when RevertWatch is true.
+type Landing struct {
+	Mode        string        `key:"mode"`
+	Autopilot   string        `key:"autopilot"`
+	Threshold   float64       `key:"threshold"`
+	MaxFiles    int           `key:"max_files"`
+	MaxLines    int           `key:"max_lines"`
+	Denied      []string      `key:"denied"`
+	MaxBatch    int           `key:"max_batch"`
+	TestCmd     string        `key:"test_cmd"`
+	LandCmd     string        `key:"land_cmd"`
+	RevertWatch bool          `key:"revert_watch"`
+	WatchWindow time.Duration `key:"watch_window"`
+	CICmd       string        `key:"ci_cmd"`
+	RevertCmd   string        `key:"revert_cmd"`
+}
+
 // Learn sends each new lesson to an MCP tool. SinkCommand is the stdio MCP server to start and
 // SinkTool the tool to call on it; both empty means no sink.
 type Learn struct {
@@ -100,10 +118,12 @@ type Config struct {
 	Shadow                 bool              `key:"shadow"`
 	Sandbox                bool              `key:"sandbox"`
 	SandboxRuntime         string            `key:"sandbox_runtime"`
+	RouteBySize            bool              `key:"route_by_size"`
 	Trust                  Trust             `key:"trust"`
 	GitHubApp              GitHubApp         `key:"github_app"`
 	Learn                  Learn             `key:"learn"`
 	Notify                 Notify            `key:"notify"`
+	Landing                Landing           `key:"landing"`
 }
 
 // field finds the struct field a key path names. For "models.<tier>" it returns the map and the tier.

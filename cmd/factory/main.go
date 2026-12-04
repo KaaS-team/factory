@@ -18,6 +18,7 @@ import (
 	"github.com/KaaS-team/factory/internal/api"
 	"github.com/KaaS-team/factory/internal/audit"
 	"github.com/KaaS-team/factory/internal/brand"
+	boxrt "github.com/KaaS-team/factory/internal/runtime"
 	"github.com/KaaS-team/factory/internal/tracker/github"
 	"github.com/KaaS-team/factory/pkg/sandbox"
 )
@@ -87,6 +88,10 @@ func attach(cmd *cobra.Command, with func(context.Context, api.Control) context.
 
 func main() {
 	if err := sandbox.MaybeEnter(); err != nil {
+		fmt.Fprintln(os.Stderr, "factory:", err)
+		os.Exit(1)
+	}
+	if err := boxrt.MaybeEnter(); err != nil {
 		fmt.Fprintln(os.Stderr, "factory:", err)
 		os.Exit(1)
 	}

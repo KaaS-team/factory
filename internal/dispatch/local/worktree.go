@@ -82,3 +82,21 @@ func firstLine(b []byte) string {
 	}
 	return string(b)
 }
+
+// Diff is an attempt's unified diff against origin/<base>. While the attempt's worktree is on
+// disk it is the worktree's tracked files, work not yet committed included; once the worktree is
+// gone it is the branch's commits since it left the base.
+func (g GitWorktrees) Diff(ctx context.Context, ticket api.TicketID, attempt int, branch, base string) (string, error) {
+	if _, err := brief.Render(api.Brief{Ticket: ticket, Attempt: attempt, Repo: g.Repo, Text: "diff", Branch: branch, Base: base}); err != nil {
+		return "", err // refs and ticket are checked there
+	}
+	args := []string{"-C", g.Repo, "diff", "--no-color", "--no-ext-diff", "origin/" + base + "..." + branch, "--"}
+	if dir := g.Dir(ticket, attempt); g.registered(ctx, dir) {
+		args = []string{"-C", dir, "diff", "--no-color", "--no-ext-diff", "origin/" + base, "--"}
+	}
+	out, err := exec.CommandContext(ctx, "git", args...).Output()
+	if err != nil {
+		return "", fmt.Errorf("local: git diff: %w", err)
+	}
+	return string(out), nil
+}

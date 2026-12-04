@@ -29,6 +29,11 @@ func TestInitWritesOnlyRegisteredAdapters(t *testing.T) {
 			t.Errorf("init offers tracker %q, which no adapter is registered for", name)
 		}
 	}
+	for name := range trackers {
+		if !slices.Contains(initwiz.Trackers(), name) {
+			t.Errorf("tracker %q is registered but `factory init` does not offer it", name)
+		}
+	}
 	for _, tier := range initwiz.Tiers() {
 		data, err := initwiz.Render(initwiz.Answers{Tier: tier, Tracker: "github"})
 		if err != nil {

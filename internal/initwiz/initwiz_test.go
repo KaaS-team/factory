@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/KaaS-team/factory/internal/config"
 )
@@ -74,7 +75,7 @@ func TestYesWritesPresetPerTier(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.tier, func(t *testing.T) {
-			dir := gitRepo(t, "")
+			dir := gitRepo(t, acme)
 			if _, err := run(t, dir, "", "--yes", "--tier", tc.tier, "--tracker", "linear", "--repo", "acme/app"); err != nil {
 				t.Fatal(err)
 			}
@@ -92,7 +93,7 @@ func TestYesWritesPresetPerTier(t *testing.T) {
 
 // TestRegulatedNeverAutoMerges pins the "approval required everywhere" preset.
 func TestRegulatedNeverAutoMerges(t *testing.T) {
-	dir := gitRepo(t, "")
+	dir := gitRepo(t, acme)
 	if _, err := run(t, dir, "", "--yes", "--tier", "regulated", "--tracker", "github"); err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +111,7 @@ func TestRejectsUnknownChoices(t *testing.T) {
 		{"--yes", "--tracker", "github"},
 		{"--yes", "--tier", "solo"},
 	} {
-		dir := gitRepo(t, "")
+		dir := gitRepo(t, acme)
 		if _, err := run(t, dir, "", args...); err == nil {
 			t.Errorf("%v: want an error", args)
 		}
@@ -122,7 +123,7 @@ func TestRejectsUnknownChoices(t *testing.T) {
 
 // TestNoOverwriteWithoutForce covers the overwrite acceptance line.
 func TestNoOverwriteWithoutForce(t *testing.T) {
-	dir := gitRepo(t, "")
+	dir := gitRepo(t, acme)
 	path := filepath.Join(dir, ".factory", "factory.yaml")
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		t.Fatal(err)
@@ -147,7 +148,7 @@ func TestNoOverwriteWithoutForce(t *testing.T) {
 // TestWritesOnlyFactoryYAML checks nothing else lands in the tree.
 func TestWritesOnlyFactoryYAML(t *testing.T) {
 	dir := t.TempDir()
-	if _, err := run(t, dir, "", "--yes", "--tier", "solo", "--tracker", "github"); err != nil {
+	if _, err := run(t, dir, "", "--yes", "--tier", "solo", "--tracker", "github", "--repo", "acme/app"); err != nil {
 		t.Fatal(err)
 	}
 	var got []string
@@ -183,14 +184,74 @@ func TestRepoDefaultFromOrigin(t *testing.T) {
 	}
 }
 
-// TestNoOriginLeavesRepoUnset checks a repo without a remote still gets a loadable file.
+// acme is an origin URL that gives the github tracker its owner/name.
+const acme = "https://github.com/acme/app.git"
+
+// TestNoOriginGitHubFails: with tracker github and no --repo or origin, init writes nothing and
+// says how to fix it, instead of a file every later command refuses.
+func TestNoOriginGitHubFails(t *testing.T) {
+	dir := gitRepo(t, "")
+	out, err := run(t, dir, "", "--yes", "--tier", "solo", "--tracker", "github")
+	if err == nil || !strings.Contains(err.Error(), "--repo owner/name") {
+		t.Fatalf("want a --repo error, got %v\n%s", err, out)
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".factory")); err == nil {
+		t.Fatal("wrote a config with no repo")
+	}
+	if _, err := run(t, dir, "", "--yes", "--tier", "solo", "--tracker", "github", "--repo", "acme/app"); err != nil {
+		t.Fatal(err)
+	}
+	if c := load(t, dir); c.Repo != "acme/app" {
+		t.Fatalf("repo %q", c.Repo)
+	}
+}
+
+// TestNoOriginLeavesRepoUnset checks a tracker that does not need owner/name still gets a
+// loadable file without a remote.
 func TestNoOriginLeavesRepoUnset(t *testing.T) {
 	dir := gitRepo(t, "")
-	if _, err := run(t, dir, "", "--yes", "--tier", "solo", "--tracker", "github"); err != nil {
+	if _, err := run(t, dir, "", "--yes", "--tier", "solo", "--tracker", "linear"); err != nil {
 		t.Fatal(err)
 	}
 	if c := load(t, dir); c.Repo != "" {
 		t.Fatalf("repo %q", c.Repo)
+	}
+}
+
+// TestNoTTYFailsFast: without --yes or --accessible and with stdin not a terminal, init returns at
+// once with a message naming --yes, instead of a form that waits forever.
+func TestNoTTYFailsFast(t *testing.T) {
+	dir := gitRepo(t, acme)
+	done := make(chan error, 1)
+	go func() { _, err := run(t, dir, "", "--tier", "solo"); done <- err }()
+	select {
+	case err := <-done:
+		if err == nil || !strings.Contains(err.Error(), "needs a terminal") || !strings.Contains(err.Error(), "--yes") {
+			t.Fatalf("want the needs-a-terminal error, got %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("init without a terminal did not return")
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".factory")); err == nil {
+		t.Fatal("wrote a config")
+	}
+}
+
+// TestTierFlagSkipsTierQuestion: with --tier set, the form starts at the tracker, so the first
+// scripted answer is the tracker number.
+func TestTierFlagSkipsTierQuestion(t *testing.T) {
+	dir := gitRepo(t, acme)
+	in := strings.Join([]string{itoa(indexOf(Trackers(), "jira") + 1), "", "1"}, "\n") + "\n"
+	out, err := run(t, dir, in, "--accessible", "--tier", "enterprise")
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if strings.Contains(out, "1. solo") {
+		t.Fatalf("form asked for the tier again:\n%s", out)
+	}
+	c := load(t, dir)
+	if c.Tracker != "jira" || c.Slots != 6 {
+		t.Fatalf("tracker %q slots %d, want jira and the enterprise preset", c.Tracker, c.Slots)
 	}
 }
 

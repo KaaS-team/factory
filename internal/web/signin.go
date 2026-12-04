@@ -10,13 +10,18 @@ import (
 	"github.com/KaaS-team/factory/ee/contract"
 )
 
-// safeNext keeps a post-sign-in redirect on this site: a path, never a scheme or another host.
+// safeNext keeps a post-sign-in redirect on this site: a bare path under one slash, with no
+// control character or backslash anywhere, since browsers drop the one and read the other as a slash.
 func safeNext(v string) string {
-	if !strings.HasPrefix(v, "/") || strings.HasPrefix(v, "//") || strings.HasPrefix(v, "/\\") {
+	u, err := url.Parse(v)
+	bad := strings.ContainsFunc(v, func(c rune) bool { return c < 0x20 || c == 0x7f || c == '\\' })
+	if bad || err != nil || u.Scheme != "" || u.Host != "" || u.User != nil || u.Opaque != "" || !onePath(v) || !onePath(u.Path) {
 		return "/"
 	}
 	return v
 }
+
+func onePath(p string) bool { return strings.HasPrefix(p, "/") && !strings.HasPrefix(p, "//") }
 
 func (s *server) signinForm(w http.ResponseWriter, r *http.Request, next, msg string) ui.Form {
 	return ui.Form{

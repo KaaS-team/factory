@@ -47,7 +47,7 @@ func reviewRepo(t *testing.T) {
 	t.Chdir(d)
 }
 
-func runReview(t *testing.T, agent review.Agent) (string, error) {
+func runReview(t *testing.T, agent review.Agent, args ...string) (string, error) {
 	t.Helper()
 	old := reviewAgent
 	reviewAgent = agent
@@ -55,7 +55,7 @@ func runReview(t *testing.T, agent review.Agent) (string, error) {
 	var out bytes.Buffer
 	root := newRoot()
 	root.SetOut(&out)
-	root.SetArgs([]string{"review"})
+	root.SetArgs(append([]string{"review"}, args...))
 	err := root.Execute()
 	return out.String(), err
 }
@@ -103,5 +103,55 @@ func TestReviewCommandMatchesFileWithSpace(t *testing.T) {
 	}
 	if !strings.Contains(out, "pass\tspaced") {
 		t.Fatalf("spaced pack did not run: %q", out)
+	}
+}
+
+// finder reports one cited finding on the change, as a reviewer from another family would.
+type finder struct{}
+
+func (finder) Run(context.Context, string, string) (string, error) {
+	return `[{"kind":"todo","file":"a.go","line":2,"quote":"// TODO x","message":"leftover TODO","confidence":0.9}]`, nil
+}
+
+// TestReviewSecondReviewer: `factory review --second` runs the picked second reviewer on each check
+// and prints its cited finding, marked with its source.
+func TestReviewSecondReviewer(t *testing.T) {
+	reviewRepo(t)
+	var asked string
+	old := secondReviewer
+	secondReviewer = func(builder string) (review.Agent, error) { asked = builder; return finder{}, nil }
+	t.Cleanup(func() { secondReviewer = old })
+	out, err := runReview(t, editAgent(func(string) error { return nil }), "--second")
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if asked != "claude" || !strings.Contains(out, "finding\ta.go:2\tsecond\tleftover TODO") {
+		t.Fatalf("builder %q out %q", asked, out)
+	}
+	out, err = runReview(t, editAgent(func(string) error { return nil }))
+	if err != nil || strings.Contains(out, "finding") {
+		t.Fatalf("without --second: err %v out %q", err, out)
+	}
+}
+
+// TestReviewSecondNeedsOtherFamily: with only the builder's family installed, `factory review
+// --second` refuses rather than reviewing with the same family.
+func TestReviewSecondNeedsOtherFamily(t *testing.T) {
+	reviewRepo(t)
+	bin := t.TempDir()
+	if err := os.WriteFile(filepath.Join(bin, "claude"), []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	git, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(git, filepath.Join(bin, "git")); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin)
+	out, err := runReview(t, editAgent(func(string) error { return nil }), "--second")
+	if err == nil || !strings.Contains(err.Error(), "no installed agent outside the anthropic family") {
+		t.Fatalf("err %v out %q", err, out)
 	}
 }

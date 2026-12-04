@@ -14,6 +14,7 @@ import (
 	"github.com/KaaS-team/factory/internal/agent"
 	"github.com/KaaS-team/factory/internal/cidrift"
 	"github.com/KaaS-team/factory/internal/dispatch/k8s"
+	"github.com/KaaS-team/factory/internal/firstrun"
 	"github.com/KaaS-team/factory/internal/graph"
 )
 
@@ -45,6 +46,7 @@ func runChecks() []checkRow {
 		ghCheck(),
 		onPath("claude", statusFail, "install Claude Code and put `claude` on PATH"),
 		onPath("go", statusWarn, "install Go 1.26 or newer to build from source"),
+		auditorCheck(),
 	}
 	if _, err := loadConfig(nil); err != nil {
 		rows = append(rows, checkRow{"config", statusFail, err.Error(), "fix .factory/factory.yaml or the FACTORY_* variables"})
@@ -159,6 +161,17 @@ func onPath(bin string, missing checkStatus, fix string) checkRow {
 		return checkRow{bin, missing, bin + " not found on PATH", fix}
 	}
 	return checkRow{Name: bin, Status: statusPass, Detail: p}
+}
+
+// auditorCheck warns when the binary `first-run --dry-run` audits with is missing.
+func auditorCheck() checkRow {
+	c, err := firstrun.LoadCatalogue()
+	if err != nil {
+		return checkRow{"auditor", statusWarn, err.Error(), "report this: the built-in catalogue does not load"}
+	}
+	row := onPath(c.Auditor.Binary, statusWarn, "first-run --dry-run needs it; install it with: "+c.Auditor.Install)
+	row.Name = "auditor"
+	return row
 }
 
 func ghCheck() checkRow {
