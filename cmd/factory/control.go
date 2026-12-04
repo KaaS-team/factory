@@ -485,10 +485,14 @@ func buildDeps(c config.Config) (core.Deps, error) {
 	}
 	var obs api.Observer = observe.New(notConfiguredSource{})
 	var queue core.MergeQueue = notConfiguredQueue{}
-	if gt, ok := trk.(*github.Tracker); ok {
-		if obs, queue, err = gitHubParts(c, gt); err != nil {
+	switch tr := trk.(type) {
+	case *github.Tracker:
+		if obs, queue, err = gitHubParts(c, tr); err != nil {
 			return core.Deps{}, err
 		}
+	case *gitlab.Tracker:
+		// Merge requests stand in for pull requests; Run merges pinned to the approved head SHA.
+		obs, queue = observe.New(gitlab.NewSource(tr, c.Base)), gitlab.NewQueue(tr)
 	}
 	if c.Shadow {
 		// Shadow mode writes nothing to the repo: the queue lists entries but never merges.
@@ -525,7 +529,7 @@ func coreConfig(c config.Config) core.Config {
 	}
 }
 
-// notConfiguredQueue stands in for the merge queue on trackers other than GitHub.
+// notConfiguredQueue stands in for the merge queue on trackers other than GitHub and GitLab.
 type notConfiguredQueue struct{}
 
 func (notConfiguredQueue) Enqueue(context.Context, api.TicketID, int) error { return nil }
@@ -542,7 +546,7 @@ func (shadowQueue) Run(context.Context) (mergeq.Report, error) {
 	return mergeq.Report{}, errors.New("merge queue does not run in shadow mode")
 }
 
-// notConfiguredSource stands in for the observer source on trackers other than GitHub.
+// notConfiguredSource stands in for the observer source on trackers other than GitHub and GitLab.
 type notConfiguredSource struct{}
 
 var errNoSource = errors.New("observer source is not configured in this build")
