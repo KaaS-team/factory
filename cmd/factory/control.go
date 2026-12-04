@@ -167,7 +167,7 @@ var dispatchers = map[string]func(context.Context, config.Config) (api.Dispatche
 			return nil, err
 		}
 		cfg := local.Config{Worktrees: worktrees(repo), MaxConcurrent: c.Slots,
-			Sandbox: c.Sandbox && canJail(sandbox.Probe()), GitDir: filepath.Join(repo, ".git"), Runtime: c.SandboxRuntime}
+			Sandbox: c.Sandbox && canJail(sandbox.Probe()), GitDir: filepath.Join(repo, ".git"), Runtime: c.SandboxRuntime, SetupRepo: repo}
 		if err := checkRuntime(c.SandboxRuntime); err != nil {
 			return nil, err
 		}

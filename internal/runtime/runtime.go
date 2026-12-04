@@ -4,6 +4,7 @@
 package runtime
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -120,6 +121,52 @@ func WriteSetup(repo string, s Setup) error {
 	}
 	_, werr := f.Write(append(b, '\n'))
 	return errors.Join(werr, f.Close())
+}
+
+// DraftFile is where a run's agent writes the setup it proposes, relative to its worktree. The
+// agent never writes SetupFile itself: AdoptDraft validates the draft and writes SetupFile through
+// WriteSetup.
+const DraftFile = ".factory/setup.draft.json"
+
+// Ask is the prompt text that asks a run's agent for a setup draft. It is empty when repo already
+// has a setup file, valid or not, so the agent is asked until one is adopted and then never again.
+func Ask(repo string) string {
+	if _, err := os.Stat(filepath.Join(repo, SetupFile)); !errors.Is(err, fs.ErrNotExist) {
+		return ""
+	}
+	return "\n\nThis repo has no box setup yet. Before you finish, write " + DraftFile +
+		` as JSON {"image": "<base container image>", "run": ["<shell step>", ...]} with the steps that install this repo's toolchain and dependencies. Do not commit it; the factory reads it after the run.`
+}
+
+// AdoptDraft reads DraftFile under work, removes it, and writes it as SetupFile under repo through
+// WriteSetup, which validates it and writes once. adopted is false when work has no draft or repo
+// already has a setup. A draft that is not valid JSON of Setup's fields, or fails Validate, is an error
+// and is not written.
+func AdoptDraft(work, repo string) (adopted bool, err error) {
+	path := filepath.Join(work, DraftFile)
+	b, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if err := os.Remove(path); err != nil {
+		return false, err
+	}
+	var s Setup
+	dec := json.NewDecoder(bytes.NewReader(b))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&s); err != nil {
+		return false, fmt.Errorf("runtime: %s: %w", DraftFile, err)
+	}
+	switch err := WriteSetup(repo, s); {
+	case errors.Is(err, ErrSetupExists):
+		return false, nil
+	case err != nil:
+		return false, fmt.Errorf("%w (%s)", err, DraftFile)
+	}
+	return true, nil
 }
 
 // warming serialises builds of one ref in this process, so parallel runs build it once.

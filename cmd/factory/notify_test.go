@@ -231,3 +231,61 @@ func TestServeSlackApprovalRoundTrip(t *testing.T) {
 		t.Fatalf("other routes lost the guard: %d", w.Code)
 	}
 }
+
+// TestServeSlackRetryRoundTrip: an open external failure that links a PR goes to Slack with Retry and
+// Dismiss buttons (no Approve); a Retry click on the serve route from a listed approver closes it.
+func TestServeSlackRetryRoundTrip(t *testing.T) {
+	t.Chdir(t.TempDir())
+	var slack recorder
+	ss := slack.server(t)
+	gh := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = fmt.Fprint(w, `{"head":{"sha":"abc123"}}`)
+	}))
+	t.Cleanup(gh.Close)
+	env := map[string]string{envSlackWebhook: ss.URL, envSlackSigning: "sig", envApprovalKey: "key", envGitHubURL: gh.URL}
+	cfg := config.Config{Notify: config.Notify{Channels: []string{"slack"}, Approvers: []string{"slack:U1"}}}
+	nt, err := newNotifier(cfg, io.Discard, func(k string) string { return env[k] })
+	if err != nil || nt == nil {
+		t.Fatalf("notifier %v %v", nt, err)
+	}
+	st, err := attention.Open(attentionFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.Raise(attention.ExternalFailure, "9", "CI provider is down", "https://github.com/o/r/pull/9"); err != nil {
+		t.Fatal(err)
+	}
+	nt.tick(context.Background(), &fakeControl{})
+	sent := slack.all()
+	if strings.Count(sent, "factory_retry") != 1 || strings.Count(sent, "factory_dismiss") != 1 || strings.Contains(sent, "factory_approve") {
+		t.Fatalf("slack got %q", sent)
+	}
+	var msg struct {
+		Blocks []struct {
+			Elements []struct {
+				ActionID string `json:"action_id"`
+				Value    string `json:"value"`
+			} `json:"elements"`
+		} `json:"blocks"`
+	}
+	_, raw, _ := strings.Cut(sent, " ")
+	if err := json.Unmarshal([]byte(raw), &msg); err != nil || len(msg.Blocks) < 2 {
+		t.Fatalf("message %q: %v", raw, err)
+	}
+	tok := msg.Blocks[1].Elements[0].Value
+	guarded := nt.wrap(func(h http.Handler) http.Handler { return h })(http.NotFoundHandler())
+	w := httptest.NewRecorder()
+	guarded.ServeHTTP(w, slackClick(t, "sig", "factory_retry", tok, "U2"))
+	if w.Code != http.StatusForbidden {
+		t.Fatalf("unlisted approver: %d", w.Code)
+	}
+	w = httptest.NewRecorder()
+	guarded.ServeHTTP(w, slackClick(t, "sig", "factory_retry", tok, "U1"))
+	if w.Code != http.StatusOK {
+		t.Fatalf("retry: %d %s", w.Code, w.Body)
+	}
+	st, _ = attention.Open(attentionFile)
+	if open, _ := st.Open(context.Background()); len(open) != 0 {
+		t.Fatalf("still open: %+v", open)
+	}
+}
