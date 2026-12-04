@@ -105,3 +105,37 @@ func TestCommandOutWrites(t *testing.T) {
 		t.Fatalf("file = %q, %v", b, err)
 	}
 }
+
+// #767: `factory report --brief` prints the daily brief for the last 24h by default, with ticket ids
+// and PR numbers only, never tokens or cost.
+func TestCommandBrief(t *testing.T) {
+	recs := []TicketRecord{
+		{ID: "M", PR: 12, FirstDispatch: at(200), MergedAt: at(230), Attempts: []Attempt{{N: 1, Usage: use(900, 9, 7)}}},
+		{ID: "R", PR: 9, FirstDispatch: at(100), MergedAt: at(120), RevertedAt: at(235)},
+		{ID: "O", FirstDispatch: at(225), ChatopsCommands: 2, ManualPushes: 1},
+		{ID: "Old", PR: 3, FirstDispatch: at(10), MergedAt: at(20)},
+	}
+	brief := func(args ...string) string {
+		cmd := NewCommand(
+			WithSource(func(context.Context) (Source, error) { return &fakeSource{recs: recs}, nil }),
+			WithNow(func() time.Time { return at(240) }),
+		)
+		var out bytes.Buffer
+		cmd.SetOut(&out)
+		cmd.SetErr(&out)
+		cmd.SetArgs(append([]string{"--brief"}, args...))
+		if err := cmd.ExecuteContext(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		return out.String()
+	}
+	got := brief()
+	want := "# Daily brief\n\n" + at(216).UTC().Format("2006-01-02 15:04Z") + " to " + at(240).UTC().Format("2006-01-02 15:04Z") + "\n\n" +
+		"- Merged: 1 (M in #12)\n- Reverted: 1 (R in #9)\n- Not merged: 1 (O)\n- Needed a person: 1 (O: 2 commands, 1 pushes)\n"
+	if got != want {
+		t.Fatalf("brief:\n%s\nwant:\n%s", got, want)
+	}
+	if got := brief("--since", "30d"); !strings.Contains(got, "- Merged: 3 (M in #12, Old in #3, R in #9)") {
+		t.Fatalf("--since 30d brief:\n%s", got)
+	}
+}
