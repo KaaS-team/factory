@@ -6,11 +6,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"strconv"
-	"sync"
 	"time"
 
-	"github.com/KaaS-team/factory/internal/api"
 	"github.com/KaaS-team/factory/internal/mergeq"
 	"github.com/KaaS-team/factory/internal/observe"
 	"github.com/KaaS-team/factory/internal/tracker/vendorkit"
@@ -123,114 +120,35 @@ func (s *Source) DiffFiles(ctx context.Context, branch string) ([]string, error)
 	return out, nil
 }
 
-// Queue is the merge queue for a GitLab project. Enqueue pins the merge request's head SHA at the
-// time it is queued (the approved head); Run merges each queued request in order, passing that SHA
-// to GitLab's merge endpoint, so a request whose head moved after approval is refused, never merged.
-// Entries live in memory: a restarted process starts with an empty queue.
-type Queue struct {
-	t       *Tracker
-	mu      sync.Mutex
-	entries []queued
-}
+// Host is the mergeq.Host for the project's merge requests.
+type Host struct{ t *Tracker }
 
-type queued struct {
-	id       api.TicketID
-	mr       int
-	approved string
-}
+var _ mergeq.Host = Host{}
 
-// NewQueue returns an empty queue over the tracker's project.
-func NewQueue(t *Tracker) *Queue { return &Queue{t: t} }
+// NewQueue returns an empty merge queue over the tracker's project, merging pinned to the
+// approved head SHA.
+func NewQueue(t *Tracker) *mergeq.Pinned { return mergeq.NewPinned(Host{t}, t, "!") }
 
-func (q *Queue) mergeRequest(ctx context.Context, n int) (mergeRequest, error) {
+// State reads merge request n.
+func (h Host) State(ctx context.Context, n int) (mergeq.HostState, error) {
 	var mr mergeRequest
-	err := q.t.call(ctx, http.MethodGet, fmt.Sprintf("/merge_requests/%d", n), nil, nil, &mr)
-	return mr, err
+	if err := h.t.call(ctx, http.MethodGet, fmt.Sprintf("/merge_requests/%d", n), nil, nil, &mr); err != nil {
+		return mergeq.HostState{}, err
+	}
+	return mergeq.HostState{Open: mr.State == "opened", Merged: mr.State == "merged", Head: mr.SHA}, nil
 }
 
-// Enqueue records merge request mr for ticket id with its current head SHA and moves the ticket to
-// the queued phase. Queueing a ticket twice keeps the first entry.
-func (q *Queue) Enqueue(ctx context.Context, id api.TicketID, mr int) error {
-	q.mu.Lock()
-	for _, e := range q.entries {
-		if e.id == id {
-			q.mu.Unlock()
-			return nil
-		}
+// Merge merges request n only if its head is still sha: GitLab answers 409 otherwise.
+func (h Host) Merge(ctx context.Context, n int, sha string) (bool, error) {
+	var mr mergeRequest
+	err := h.t.call(ctx, http.MethodPut, fmt.Sprintf("/merge_requests/%d/merge", n), nil,
+		map[string]any{"sha": sha, "should_remove_source_branch": true}, &mr)
+	var se *vendorkit.StatusError
+	if errors.As(err, &se) && se.Status == http.StatusConflict {
+		return false, mergeq.ErrHeadMoved
 	}
-	q.mu.Unlock()
-	m, err := q.mergeRequest(ctx, mr)
 	if err != nil {
-		return err
+		return false, err
 	}
-	if m.SHA == "" {
-		return fmt.Errorf("gitlab: merge request !%d has no head sha", mr)
-	}
-	q.mu.Lock()
-	q.entries = append(q.entries, queued{id: id, mr: mr, approved: m.SHA})
-	q.mu.Unlock()
-	return q.t.SetPhase(ctx, id, api.PhaseQueued)
-}
-
-// Queued lists the queued tickets in enqueue order.
-func (q *Queue) Queued(context.Context) ([]mergeq.Entry, error) {
-	q.mu.Lock()
-	defer q.mu.Unlock()
-	out := make([]mergeq.Entry, 0, len(q.entries))
-	for _, e := range q.entries {
-		out = append(out, mergeq.Entry{ID: string(e.id), Head: "!" + strconv.Itoa(e.mr), Single: true, Approved: e.approved})
-	}
-	return out, nil
-}
-
-// Run merges every queued request in order. A merged request is Landed, a closed one Dropped, and
-// one whose head is no longer the approved SHA is Refused; each leaves the queue. GitLab runs the
-// project's own merge checks; a request it will not merge yet stays queued for the next Run.
-func (q *Queue) Run(ctx context.Context) (mergeq.Report, error) {
-	q.mu.Lock()
-	todo := append([]queued(nil), q.entries...)
-	q.mu.Unlock()
-	var rep mergeq.Report
-	done := map[api.TicketID]bool{}
-	var errs []error
-	for _, e := range todo {
-		m, err := q.mergeRequest(ctx, e.mr)
-		if err != nil {
-			errs = append(errs, err)
-			continue
-		}
-		switch {
-		case m.State == "merged":
-			rep.Landed = append(rep.Landed, string(e.id))
-		case m.State != "opened":
-			rep.Dropped = append(rep.Dropped, string(e.id))
-		case m.SHA != e.approved:
-			rep.Refused = append(rep.Refused, string(e.id))
-		default:
-			err := q.t.call(ctx, http.MethodPut, fmt.Sprintf("/merge_requests/%d/merge", e.mr), nil,
-				map[string]any{"sha": e.approved, "should_remove_source_branch": true}, nil)
-			var se *vendorkit.StatusError
-			switch {
-			case err == nil:
-				rep.Landed = append(rep.Landed, string(e.id))
-			case errors.As(err, &se) && se.Status == http.StatusConflict:
-				// GitLab answers 409 when the sha no longer matches the head.
-				rep.Refused = append(rep.Refused, string(e.id))
-			default:
-				errs = append(errs, fmt.Errorf("merge !%d: %w", e.mr, err))
-				continue
-			}
-		}
-		done[e.id] = true
-	}
-	q.mu.Lock()
-	kept := q.entries[:0]
-	for _, e := range q.entries {
-		if !done[e.id] {
-			kept = append(kept, e)
-		}
-	}
-	q.entries = kept
-	q.mu.Unlock()
-	return rep, errors.Join(errs...)
+	return mr.State == "merged", nil
 }

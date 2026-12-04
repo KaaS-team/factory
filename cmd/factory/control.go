@@ -85,6 +85,7 @@ const (
 	envGitLabURL     = "GITLAB_URL"
 	envAzureToken    = "AZURE_DEVOPS_TOKEN"
 	envAzureOrgURL   = "AZURE_DEVOPS_ORG_URL"
+	envAzureRepo     = "AZURE_DEVOPS_REPO"
 	envPlaneToken    = "PLANE_API_KEY"
 	envPlaneURL      = "PLANE_URL"
 	envAsanaToken    = "ASANA_ACCESS_TOKEN"
@@ -119,7 +120,7 @@ var trackers = map[string]func(config.Config) (api.Tracker, error){
 		return gitlab.New(gitlab.Config{BaseURL: os.Getenv(envGitLabURL), Project: c.Repo, TokenEnv: envGitLabToken, ReadyLabel: readyLabel})
 	},
 	"azure": func(c config.Config) (api.Tracker, error) {
-		return azure.New(azure.Config{OrgURL: os.Getenv(envAzureOrgURL), Project: c.Repo, TokenEnv: envAzureToken, ReadyTag: readyLabel})
+		return azure.New(azure.Config{OrgURL: os.Getenv(envAzureOrgURL), Project: c.Repo, Repository: os.Getenv(envAzureRepo), TokenEnv: envAzureToken, ReadyTag: readyLabel})
 	},
 	// repo is "<workspace slug>/<project id>".
 	"plane": func(c config.Config) (api.Tracker, error) {
@@ -493,6 +494,9 @@ func buildDeps(c config.Config) (core.Deps, error) {
 	case *gitlab.Tracker:
 		// Merge requests stand in for pull requests; Run merges pinned to the approved head SHA.
 		obs, queue = observe.New(gitlab.NewSource(tr, c.Base)), gitlab.NewQueue(tr)
+	case *azure.Tracker:
+		// Pull requests in the project's repository (AZURE_DEVOPS_REPO, default the project name).
+		obs, queue = observe.New(azure.NewSource(tr, c.Base)), azure.NewQueue(tr)
 	}
 	if c.Shadow {
 		// Shadow mode writes nothing to the repo: the queue lists entries but never merges.
@@ -529,7 +533,7 @@ func coreConfig(c config.Config) core.Config {
 	}
 }
 
-// notConfiguredQueue stands in for the merge queue on trackers other than GitHub and GitLab.
+// notConfiguredQueue stands in for the merge queue on trackers other than GitHub, GitLab and Azure DevOps.
 type notConfiguredQueue struct{}
 
 func (notConfiguredQueue) Enqueue(context.Context, api.TicketID, int) error { return nil }
@@ -546,7 +550,7 @@ func (shadowQueue) Run(context.Context) (mergeq.Report, error) {
 	return mergeq.Report{}, errors.New("merge queue does not run in shadow mode")
 }
 
-// notConfiguredSource stands in for the observer source on trackers other than GitHub and GitLab.
+// notConfiguredSource stands in for the observer source on trackers other than GitHub, GitLab and Azure DevOps.
 type notConfiguredSource struct{}
 
 var errNoSource = errors.New("observer source is not configured in this build")

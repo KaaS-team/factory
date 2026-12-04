@@ -32,6 +32,7 @@ import (
 type Config struct {
 	OrgURL       string               // organization URL, such as https://dev.azure.com/acme
 	Project      string               // project name
+	Repository   string               // git repository the pull requests live in, default Project
 	TokenEnv     string               // name of the env var holding the personal access token, never the token
 	ReadyTag     string               // tag that marks a work item ready, default factory:ready
 	ClosedStates []string             // states never listed, default Closed, Done, Removed
@@ -67,6 +68,9 @@ func New(cfg Config) (*Tracker, error) {
 		return nil, errors.New("azure: project is required")
 	case cfg.TokenEnv == "":
 		return nil, errors.New("azure: token_env is required")
+	}
+	if cfg.Repository == "" {
+		cfg.Repository = cfg.Project
 	}
 	if cfg.ReadyTag == "" {
 		cfg.ReadyTag = github.LabelReady
@@ -117,6 +121,11 @@ func (t *Tracker) token() (string, error) {
 
 // call sends one request to <org>/<project>/_apis/wit<path> and decodes the answer into out.
 func (t *Tracker) call(ctx context.Context, method, path string, query url.Values, contentType string, in, out any) error {
+	return t.callArea(ctx, method, "wit", path, query, contentType, in, out)
+}
+
+// callArea sends one request to <org>/<project>/_apis/<area><path>.
+func (t *Tracker) callArea(ctx context.Context, method, area, path string, query url.Values, contentType string, in, out any) error {
 	tok, err := t.token()
 	if err != nil {
 		return err
@@ -124,7 +133,7 @@ func (t *Tracker) call(ctx context.Context, method, path string, query url.Value
 	if query.Get("api-version") == "" {
 		query.Set("api-version", apiVersion)
 	}
-	u := strings.TrimRight(t.cfg.OrgURL, "/") + "/" + url.PathEscape(t.cfg.Project) + "/_apis/wit" + path + "?" + query.Encode()
+	u := strings.TrimRight(t.cfg.OrgURL, "/") + "/" + url.PathEscape(t.cfg.Project) + "/_apis/" + area + path + "?" + query.Encode()
 	h := http.Header{
 		"Authorization": {"Basic " + base64.StdEncoding.EncodeToString([]byte(":"+tok))},
 		"Accept":        {"application/json"},
