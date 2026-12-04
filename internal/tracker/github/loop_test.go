@@ -408,7 +408,7 @@ func TestLoopOpensPRWithRenderedBody(t *testing.T) {
 	if pr["draft"] != true || pr["head"] != "factory/7-a1" || pr["base"] != "main" || pr["title"] != "Add lease" {
 		t.Fatalf("pull request %v", pr)
 	}
-	for _, want := range []string{"## What changed\n\nAdd the lease", "`lease.go`, `lease_test.go`", "red with `lease.go` reverted", "Adds the lease.", "- [x] lease is taken once", "#7",
+	for _, want := range []string{"## What changed\n\nAdd the lease", "`lease.go`, `lease_test.go`", "red with `lease.go` reverted", "Adds the lease.", "- [ ] AC-1: lease is taken once", "#7",
 		"## Evidence\n\n`just check`\n\n```\ngate: 0 errors, 0 warnings\n```", "## Not verified\n\n- AC-1: unverified, needs a second node"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("body lacks %q:\n%s", want, body)
@@ -416,6 +416,39 @@ func TestLoopOpensPRWithRenderedBody(t *testing.T) {
 	}
 	if m := leakWord.FindString(body); m != "" || strings.Contains(body, "forged") {
 		t.Fatalf("body leaks %q or took a forged marker:\n%s", m, body)
+	}
+}
+
+// #767: before the PR opens, the verdict is reviewed against the plan's criteria. A criterion the
+// verdict failed or left out is unticked and listed under Not verified, and the Drift section names
+// the files the diff and the plan disagree on.
+func TestLoopReviewsAcceptanceAndDriftBeforePR(t *testing.T) {
+	r := newLoop(t)
+	r.h.open(8, "Add lease", "factory:ready")
+	marker := func(stage, js string) string { return marker.EncodeData("stage "+stage, stage, json.RawMessage(js)) }
+	r.h.post(8, "bot", marker("plan", `{"goal":"Add the lease","files":["lease.go","internal/lease/"],"criteria":[{"id":"AC-1","text":"lease is taken once"},{"id":"AC-2","text":"lease expires"},{"id":"AC-3","text":"lease is logged"}]}`))
+	r.h.post(8, "bot", marker("verify", `{"gates":[{"name":"just check","output":"ok"}],"criteria":[{"id":"AC-1","status":"pass"},{"id":"AC-2","status":"fail","gap":"no expiry test"}]}`))
+	ctx := context.Background()
+	r.c.Tick(ctx)
+	r.obs.Set(api.Observation{Ticket: "8", Attempt: 1, Branch: "factory/8-a1", LastPush: loopT0, HasReport: true, DiffFiles: []string{"lease.go", "README.md"}})
+	r.c.Tick(ctx)
+	r.c.Tick(ctx)
+
+	if len(r.h.pulls) != 1 {
+		t.Fatalf("pull requests opened: %v", r.h.pulls)
+	}
+	body, _ := r.h.pulls[0]["body"].(string)
+	for _, want := range []string{
+		"## Acceptance\n\n- [x] AC-1: lease is taken once\n- [ ] AC-2: lease expires\n- [ ] AC-3: lease is logged",
+		"## Not verified\n\n- AC-2: fail, no expiry test\n- AC-3: unverified, the verdict did not report it",
+		"## Drift\n\n- In the diff, not in the plan: `README.md`\n- In the plan, not in the diff: `internal/lease/`",
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("body lacks %q:\n%s", want, body)
+		}
+	}
+	if strings.Contains(body, "- AC-1:") {
+		t.Errorf("a passed criterion is listed as not verified:\n%s", body)
 	}
 }
 

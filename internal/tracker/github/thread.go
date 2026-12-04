@@ -331,8 +331,10 @@ func (t *Tracker) OpenPR(ctx context.Context, id api.TicketID, branch, base stri
 		return 0, err
 	}
 	var plan struct {
-		Goal       string   `json:"goal"`
-		Acceptance []string `json:"acceptance"`
+		Goal       string          `json:"goal"`
+		Criteria   []PlanCriterion `json:"criteria"`
+		Acceptance []string        `json:"acceptance"`
+		Files      []string        `json:"files"`
 	}
 	var verdict struct {
 		Proof    *Proof      `json:"proof"`
@@ -350,10 +352,12 @@ func (t *Tracker) OpenPR(ctx context.Context, id api.TicketID, branch, base stri
 		RunDetails:  IssueRef(n),
 		Footer:      t.footer,
 	}
-	parts.Evidence, parts.NotVerified = RenderEvidence(verdict.Gates, verdict.Criteria)
-	if len(plan.Acceptance) > 0 {
-		parts.Acceptance = "## Acceptance\n\n- [x] " + strings.Join(plan.Acceptance, "\n- [x] ")
-	}
+	// Review the verdict against the plan's acceptance criteria before the PR opens: an unmet or
+	// unreported criterion is unticked and listed under Not verified.
+	acceptance, reviewed := ReviewAcceptance(planCriteria(plan.Criteria, plan.Acceptance), verdict.Criteria)
+	parts.Acceptance = acceptance
+	parts.Evidence, parts.NotVerified = RenderEvidence(verdict.Gates, reviewed)
+	parts.Drift = RenderDrift(plan.Files, files)
 	text := pr.Body
 	if text == "" {
 		text = "Closes " + IssueRef(n)

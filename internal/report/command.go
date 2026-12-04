@@ -79,14 +79,14 @@ func parseSince(s string) (time.Duration, error) {
 	return d, nil
 }
 
-// NewCommand returns `factory report [--since 7d] [--json] [--by team|workflow|pack] [--out path]`.
+// NewCommand returns `factory report [--since 7d] [--json] [--by team|workflow|pack] [--brief] [--out path]`.
 func NewCommand(opts ...Option) *cobra.Command {
 	o := options{now: time.Now}
 	for _, f := range opts {
 		f(&o)
 	}
 	var since, by, out string
-	var asJSON, cost, showBudget bool
+	var asJSON, cost, showBudget, brief bool
 	var churn string
 	cmd := &cobra.Command{
 		Use:   "report",
@@ -114,6 +114,25 @@ func NewCommand(opts ...Option) *cobra.Command {
 				return err
 			}
 			now := o.now()
+			if brief {
+				if !cmd.Flags().Changed("since") {
+					d = 24 * time.Hour
+				}
+				w := Window{Since: now.Add(-d), Until: now}
+				recs, err := src.Tickets(cmd.Context(), w)
+				if err != nil {
+					return err
+				}
+				var buf bytes.Buffer
+				if err := WriteBrief(&buf, BuildBrief(recs, w)); err != nil {
+					return err
+				}
+				if out != "" {
+					return os.WriteFile(out, buf.Bytes(), 0o600)
+				}
+				_, err = cmd.OutOrStdout().Write(buf.Bytes())
+				return err
+			}
 			if showBudget {
 				return runBudget(cmd, src, budget.DefaultPath, now, asJSON, out)
 			}
@@ -157,6 +176,7 @@ func NewCommand(opts ...Option) *cobra.Command {
 	cmd.Flags().StringVar(&since, "since", "7d", "window length ending now, such as 7d or 36h")
 	cmd.Flags().BoolVar(&asJSON, "json", false, "write JSON instead of markdown")
 	cmd.Flags().BoolVar(&cost, "cost", false, "print cost per surviving merged PR, per repo and in total")
+	cmd.Flags().BoolVar(&brief, "brief", false, "print the daily brief: merged, reverted, not merged and touched by a person (24h unless --since is set)")
 	cmd.Flags().BoolVar(&showBudget, "budget", false, "print spend against each budget in .factory/budgets.yaml")
 	cmd.Flags().StringVar(&churn, "churn", "14d", "with --cost, a revert within this long after merge counts against the PR")
 	cmd.Flags().StringVar(&by, "by", "team", "group rows by team, workflow or pack")
