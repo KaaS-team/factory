@@ -179,3 +179,29 @@ func TestRenderPRBodyEvidenceGolden(t *testing.T) {
 		})
 	}
 }
+
+func TestRenderDrift(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		planned, diff []string
+		want          string
+	}{
+		{"no plan", nil, []string{"a.go"}, ""},
+		{"match", []string{"a.go", "pkg/", "cmd/*.go"}, []string{"a.go", "pkg/x/y.go", "cmd/main.go"}, "## Drift\n\n- None: the diff touches the planned files and nothing else."},
+		{"both ways", []string{"./a.go", "b.go"}, []string{"a.go", "c.go"}, "## Drift\n\n- In the diff, not in the plan: `c.go`\n- In the plan, not in the diff: `b.go`"},
+	} {
+		if got := gh.RenderDrift(tc.planned, tc.diff); got != tc.want {
+			t.Errorf("%s: got %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}
+
+func TestReviewAcceptance(t *testing.T) {
+	acc, rev := gh.ReviewAcceptance([]gh.PlanCriterion{{ID: "AC-1", Text: "one"}, {ID: "AC-2", Text: "two"}}, []gh.Criterion{{ID: "AC-2", Status: "pass"}, {ID: "AC-9", Status: "fail"}})
+	if acc != "## Acceptance\n\n- [ ] AC-1: one\n- [x] AC-2: two" {
+		t.Fatalf("acceptance %q", acc)
+	}
+	if len(rev) != 3 || rev[0].Status != "unverified" || rev[2].ID != "AC-9" {
+		t.Fatalf("reviewed %+v", rev)
+	}
+}

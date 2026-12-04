@@ -26,6 +26,8 @@ type PRParts struct {
 	// Evidence and NotVerified are rendered by RenderEvidence; empty leaves both sections out.
 	Evidence    string
 	NotVerified string
+	// Drift is rendered by RenderDrift: the plan's files against the diff. Empty leaves it out.
+	Drift string
 }
 
 // Gate is one gate the verify stage ran on the tree, with the output it printed.
@@ -113,7 +115,7 @@ func orDefault(s, d string) string {
 	return s
 }
 
-// RenderPRBody assembles the PR body: What changed, the pr stage's text, Acceptance, Evidence, Not verified, the closing
+// RenderPRBody assembles the PR body: What changed, the pr stage's text, Acceptance, Evidence, Not verified, Drift, the closing
 // line and the pointer to the run-details comment. Redact runs first so no model name, token count,
 // cost or claude.ai link reaches the PR, then the one brand footer ends the body (#210).
 func RenderPRBody(body string, p PRParts) string {
@@ -123,7 +125,7 @@ func RenderPRBody(body string, p PRParts) string {
 	if p.Acceptance != "" {
 		body += "\n\n" + p.Acceptance
 	}
-	for _, sec := range []string{p.Evidence, p.NotVerified} {
+	for _, sec := range []string{p.Evidence, p.NotVerified, p.Drift} {
 		if sec != "" {
 			body += "\n\n" + sec
 		}
