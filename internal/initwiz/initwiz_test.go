@@ -240,3 +240,18 @@ func TestInitOffersK8s(t *testing.T) {
 		t.Fatalf("rendered config lacks dispatcher: k8s:\n%s", data)
 	}
 }
+
+// TestGitLabAndAzureTrackers: init offers both and writes a config that loads with the tracker set.
+func TestGitLabAndAzureTrackers(t *testing.T) {
+	for _, tr := range []string{"gitlab", "azure"} {
+		t.Run(tr, func(t *testing.T) {
+			dir := gitRepo(t, "")
+			if _, err := run(t, dir, "", "--yes", "--tier", "solo", "--tracker", tr, "--repo", "acme/app"); err != nil {
+				t.Fatal(err)
+			}
+			if c := load(t, dir); c.Tracker != tr || c.Repo != "acme/app" {
+				t.Fatalf("answers lost: %+v", c)
+			}
+		})
+	}
+}

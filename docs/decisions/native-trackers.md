@@ -24,3 +24,14 @@ the factory supports has an adapter here.
   writes.
 - **One port.** Each adapter's test asserts it implements `api.Tracker` and runs against a fake of
   its vendor API.
+
+## GitLab merge requests
+
+GitLab (`tracker: gitlab`, `GITLAB_TOKEN`, optional `GITLAB_URL`) also feeds the observer and the
+merge queue, through the same `observe.Source` and `core.MergeQueue` ports GitHub uses. A merge
+request's iid stands where GitHub has a PR number, and its newest pipeline is the check roll-up.
+`Enqueue` pins the head SHA the request has when it is queued; `Run` passes that SHA to
+`PUT /merge_requests/:iid/merge`, so GitLab answers 409 and the entry is refused when the head
+moved after approval. The queue lives in memory: a restarted `factory run` starts it empty.
+Azure DevOps tracks work items only; its pull request source and queue are not built yet, and
+`factory init` offers both trackers.
