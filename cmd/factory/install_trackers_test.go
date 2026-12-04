@@ -14,11 +14,14 @@ func TestInstallDocNamesTrackerEnv(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[string][]string{
-		"github": {envGitHubToken, envGitHubAppKey, envGitHubURL},
-		"linear": {envLinearToken, envLinearURL},
-		"jira":   {envJiraToken, envJiraURL},
-		"gitlab": {envGitLabToken, envGitLabURL},
-		"azure":  {envAzureToken, envAzureOrgURL},
+		"github":  {envGitHubToken, envGitHubAppKey, envGitHubURL},
+		"linear":  {envLinearToken, envLinearURL},
+		"jira":    {envJiraToken, envJiraURL},
+		"gitlab":  {envGitLabToken, envGitLabURL},
+		"azure":   {envAzureToken, envAzureOrgURL},
+		"plane":   {envPlaneToken, envPlaneURL},
+		"asana":   {envAsanaToken},
+		"clickup": {envClickUpToken},
 	}
 	for name := range trackers {
 		vars, ok := want[name]

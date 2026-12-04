@@ -1,0 +1,36 @@
+{
+  "tasks": [
+    {
+      "id": "86b0x42",
+      "custom_id": null,
+      "name": "Checkout fails on an empty cart",
+      "text_content": "Steps:\n1. Empty the cart\n2. Press checkout",
+      "description": "Steps:\n1. Empty the cart\n2. Press checkout",
+      "status": {"status": "to do", "type": "open", "orderindex": 0},
+      "date_created": "1793611200000",
+      "date_updated": "1793697600000",
+      "creator": {"id": 7, "username": "dev"},
+      "tags": [
+        {"name": "bug", "tag_fg": "#fff", "tag_bg": "#e50000", "creator": 7},
+        {"name": "factory:ready", "tag_fg": "#fff", "tag_bg": "#0231e8", "creator": 7}
+      ],
+      "list": {"id": "901", "name": "Shop"},
+      "url": "https://app.clickup.com/t/86b0x42"
+    },
+    {
+      "id": "86b0x43",
+      "custom_id": null,
+      "name": "Add a dark theme",
+      "text_content": "",
+      "description": "",
+      "status": {"status": "to do", "type": "open", "orderindex": 0},
+      "date_created": "1793793600000",
+      "date_updated": "1793793600000",
+      "creator": {"id": 7, "username": "dev"},
+      "tags": [{"name": "factory:ready", "tag_fg": "#fff", "tag_bg": "#0231e8", "creator": 7}],
+      "list": {"id": "901", "name": "Shop"},
+      "url": "https://app.clickup.com/t/86b0x43"
+    }
+  ],
+  "last_page": true
+}

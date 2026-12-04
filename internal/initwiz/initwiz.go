@@ -46,7 +46,9 @@ func Tiers() []string {
 }
 
 // Trackers lists the supported issue trackers in the order the form shows them.
-func Trackers() []string { return []string{"github", "linear", "jira", "gitlab", "azure"} }
+func Trackers() []string {
+	return []string{"github", "linear", "jira", "gitlab", "azure", "plane", "asana", "clickup"}
+}
 
 // Dispatchers lists the dispatcher names a user may pick, in the order the form shows them.
 func Dispatchers() []string { return []string{"local", "claude-cloud", "fire", "k8s"} }

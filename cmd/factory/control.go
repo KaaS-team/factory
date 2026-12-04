@@ -37,11 +37,14 @@ import (
 	"github.com/KaaS-team/factory/internal/reconcile/eventlog"
 	boxrt "github.com/KaaS-team/factory/internal/runtime"
 	"github.com/KaaS-team/factory/internal/store"
+	"github.com/KaaS-team/factory/internal/tracker/asana"
 	"github.com/KaaS-team/factory/internal/tracker/azure"
+	"github.com/KaaS-team/factory/internal/tracker/clickup"
 	"github.com/KaaS-team/factory/internal/tracker/github"
 	"github.com/KaaS-team/factory/internal/tracker/gitlab"
 	"github.com/KaaS-team/factory/internal/tracker/jira"
 	"github.com/KaaS-team/factory/internal/tracker/linear"
+	"github.com/KaaS-team/factory/internal/tracker/plane"
 	"github.com/KaaS-team/factory/pkg/sandbox"
 	"github.com/KaaS-team/factory/pkg/sandbox/remote"
 	gogithub "github.com/google/go-github/v79/github"
@@ -84,6 +87,10 @@ const (
 	envGitLabURL     = "GITLAB_URL"
 	envAzureToken    = "AZURE_DEVOPS_TOKEN"
 	envAzureOrgURL   = "AZURE_DEVOPS_ORG_URL"
+	envPlaneToken    = "PLANE_API_KEY"
+	envPlaneURL      = "PLANE_URL"
+	envAsanaToken    = "ASANA_ACCESS_TOKEN"
+	envClickUpToken  = "CLICKUP_API_TOKEN"
 	envRoutinesToken = "CLAUDE_ROUTINES_TOKEN"
 	envRoutinesURL   = "CLAUDE_ROUTINES_URL"
 	envRoutine       = "CLAUDE_ROUTINE_ID"
@@ -115,6 +122,22 @@ var trackers = map[string]func(config.Config) (api.Tracker, error){
 	},
 	"azure": func(c config.Config) (api.Tracker, error) {
 		return azure.New(azure.Config{OrgURL: os.Getenv(envAzureOrgURL), Project: c.Repo, TokenEnv: envAzureToken, ReadyTag: readyLabel})
+	},
+	// repo is "<workspace slug>/<project id>".
+	"plane": func(c config.Config) (api.Tracker, error) {
+		ws, project, ok := strings.Cut(c.Repo, "/")
+		if !ok {
+			return nil, fmt.Errorf("tracker plane: repo %q is not <workspace>/<project id>", c.Repo)
+		}
+		return plane.New(plane.Config{BaseURL: os.Getenv(envPlaneURL), Workspace: ws, Project: project, TokenEnv: envPlaneToken, ReadyLabel: readyLabel})
+	},
+	// repo is the project gid.
+	"asana": func(c config.Config) (api.Tracker, error) {
+		return asana.New(asana.Config{Project: c.Repo, TokenEnv: envAsanaToken, ReadyTag: readyLabel})
+	},
+	// repo is the list id.
+	"clickup": func(c config.Config) (api.Tracker, error) {
+		return clickup.New(clickup.Config{List: c.Repo, TokenEnv: envClickUpToken, ReadyTag: readyLabel})
 	},
 }
 

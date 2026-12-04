@@ -51,7 +51,11 @@ func TestTrackerTable(t *testing.T) {
 	t.Setenv("GITLAB_TOKEN", "t")
 	t.Setenv("AZURE_DEVOPS_TOKEN", "t")
 	t.Setenv("AZURE_DEVOPS_ORG_URL", "http://127.0.0.1:1/acme")
-	for name, repo := range map[string]string{"github": "acme/shop", "linear": "ENG", "jira": "SHOP", "gitlab": "acme/shop", "azure": "Shop"} {
+	t.Setenv("PLANE_API_KEY", "t")
+	t.Setenv("ASANA_ACCESS_TOKEN", "t")
+	t.Setenv("CLICKUP_API_TOKEN", "t")
+	for name, repo := range map[string]string{"github": "acme/shop", "linear": "ENG", "jira": "SHOP", "gitlab": "acme/shop", "azure": "Shop",
+		"plane": "acme/6f1b2c3d-0000-4a5b-8c9d-000000000001", "asana": "1207", "clickup": "901"} {
 		tr, err := buildTracker(config.Config{Tracker: name, Repo: repo})
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
@@ -69,7 +73,8 @@ func TestTrackerErrors(t *testing.T) {
 		cfg  config.Config
 		want string
 	}{
-		{"unknown", config.Config{Tracker: "asana"}, "tracker: unknown \"asana\" (allowed: azure, github, gitlab, jira, linear)"},
+		{"unknown", config.Config{Tracker: "trello"}, "tracker: unknown \"trello\" (allowed: asana, azure, clickup, github, gitlab, jira, linear, plane)"},
+		{"plane without workspace", config.Config{Tracker: "plane", Repo: "6f1b2c3d"}, "<workspace>/<project id>"},
 		{"github without owner/repo", config.Config{Tracker: "github", Repo: "shop"}, "owner/name"},
 		{"github without token", config.Config{Tracker: "github", Repo: "a/b"}, "GITHUB_TOKEN"},
 	} {

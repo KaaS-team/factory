@@ -105,6 +105,9 @@ from a file:
 | `jira` | the project | `JIRA_API_TOKEN`, `JIRA_URL` |
 | `gitlab` | the project | `GITLAB_TOKEN`, `GITLAB_URL` |
 | `azure` | the project | `AZURE_DEVOPS_TOKEN`, `AZURE_DEVOPS_ORG_URL` |
+| `plane` | `<workspace>/<project id>` | `PLANE_API_KEY`, `PLANE_URL` |
+| `asana` | the project gid | `ASANA_ACCESS_TOKEN` |
+| `clickup` | the list id | `CLICKUP_API_TOKEN` |
 
 `factory init --dispatcher` takes `local` (the default), `claude-cloud`, `fire` or `k8s`; `k8s` is
 configured as in [k8s.md](k8s.md).
