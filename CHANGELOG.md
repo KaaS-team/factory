@@ -1,5 +1,25 @@
 # Changelog
 
+## v9.2.0
+
+More trackers, a Kubernetes dispatcher, chat notifications, a merge command, a live run terminal and diff review, and the admin console behind SSO.
+
+- Dispatch: new configs default to the `local` dispatcher, because the routines API behind `claude-cloud` is not yet confirmed. A config that names `claude-cloud` keeps it and prints a note. `dispatcher: k8s` runs sessions as Kubernetes sandboxes, configured by the `FACTORY_K8S_*` variables in `docs/k8s.md`; `factory init` offers it and `factory doctor` checks it.
+- Trackers: GitLab issues, Azure DevOps work items, Plane, Asana and ClickUp join GitHub, Linear and Jira. `factory init` offers them. `factory run` now watches GitLab merge requests and Azure DevOps pull requests and merges them one at a time, pinned to the checked commit. That queue is kept in memory, and neither has been run against a live server.
+- Agents: `internal/agent` declares each coding agent's capabilities, with a native Codex adapter and an ACP client for other agents. `factory doctor` reports which agents are installed. The `local` dispatcher runs stages on Claude Code, or on Codex when `codex` is first in `agents` (not yet run against a real `codex` binary). Other agents cannot run stages yet. `factory review --second` adds a fresh reviewer from another model family. `route_by_size` (off by default) picks a model by ticket size.
+- Notifications: with `notify.channels` set, `factory run` and `factory serve` send stall and failure alerts to Slack, Telegram, Discord, email, webhook or PagerDuty. `factory serve` also sends alerts as a ticket uses up its budget, and Slack buttons (Approve, Reject, Retry, Dismiss) for open items in `.factory/attention.json` that link a GitHub PR. No command in this release adds items to that file.
+- Boxes: while a repo has no `.factory/setup.json`, the `local` dispatcher asks the agent to draft one and checks it before saving.
+- Merging: `factory merge` lands a list of changes through your own test and land hooks, with merge modes, autopilot levels, hard limits and an opt-in revert watch. `factory run` does not call it.
+- Safety: `factory apply` threat-scans a proposal file and writes it only when the scan is clean. `sandbox_runtime` also accepts `docker`, `microsandbox` and `e2b`; the `docker` box does not mount the worktree yet.
+- Intake: a ticket with no `## Acceptance` lines is labelled `needs-spec`, and `blocked` on a second strike. Factory PR bodies gain `## Evidence` and `## Not verified`. An acceptance line is ticked only when the verdict passed it, and a `## Drift` section compares the plan's files with the diff.
+- Reports: `factory report --brief` prints a daily brief of merged, reverted, unmerged and person-touched tickets, for the last 24 hours unless `--since` is set.
+- Web: a board and list toggle, J and K navigation, an inbox ordered by urgency, `?full=1` pages, evidence badges, a live run terminal and a diff review page whose line comments steer the agent (local dispatcher only). `factory dashboard` fills the inbox from `.factory/attention.json`.
+- Metrics: `GET /metrics` in Prometheus format and a Grafana dashboard in `deploy/grafana/factory.json`.
+- Enterprise: `factory serve` (ee build) mounts the admin console at `/admin/` with OIDC and SAML sign-in. The ee build ships as its own `factory-ee_<os>_<arch>` archive with `ee/LICENSE`.
+- Release: Windows archives (amd64 and arm64). `factory open <ticket> --t3` opens a run's worktree in t3code.
+- Fixes: `factory first-run --fix --dry-run` needs no dispatcher token, setting a `FACTORY_K8S_*` variable no longer fails config loading, `factory upgrade` asks for the archive name the release publishes, and fresh-install steps match the binary.
+- Removed: the unused per-action credential broker. Every MCP tool now has its own test, and the docs and integration manifests match the Go code.
+
 ## v9.1.0
 
 Enterprise and fleet features on the Go line: the admin console, self-hosted workers, intake, stacked PRs and the fleet dashboard.
