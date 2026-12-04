@@ -166,6 +166,9 @@ var dispatchers = map[string]func(context.Context, config.Config) (api.Dispatche
 		}
 		cfg := local.Config{Worktrees: worktrees(repo), MaxConcurrent: c.Slots,
 			Sandbox: c.Sandbox && canJail(sandbox.Probe()), GitDir: filepath.Join(repo, ".git"), Runtime: c.SandboxRuntime}
+		if len(c.Agents) > 0 { // the first configured agent runs the stages; the default is claude
+			cfg.Agent = c.Agents[0]
+		}
 		if err := checkRuntime(c.SandboxRuntime); err != nil {
 			return nil, err
 		}

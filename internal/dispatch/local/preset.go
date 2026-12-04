@@ -261,3 +261,28 @@ func withoutEditTools(tools []string) []string {
 	}
 	return out
 }
+
+// CodexPreset runs a stage on `codex exec`, opted into with the `agents` config key or a brief's
+// Agent. Codex has no per-command allowlist or spend cap, so the stage rules bind through its own
+// sandbox instead: workspace-write writes only under the worktree and has no network. The
+// environment is scrubbed the same way as for claude.
+var CodexPreset = Preset{Argv: codexArgv(agent.PermEdit), Unguarded: "codex"}
+
+// CodexPlanPreset is CodexPreset in Codex's read-only sandbox.
+var CodexPlanPreset = Preset{Argv: codexArgv(agent.PermRead), Unguarded: "codex"}
+
+// codexArgv is the native adapter's argv with the prompt as the last argument in place of stdin,
+// since the local dispatcher gives a non-steering run no stdin.
+func codexArgv(perm agent.Permission) func(Run) ([]string, error) {
+	return func(r Run) ([]string, error) {
+		if _, ok := stageTools[r.Stage]; !ok {
+			return nil, fmt.Errorf("local: unknown stage %q", r.Stage)
+		}
+		argv := agent.CodexArgv("", perm)
+		argv = argv[:len(argv)-1] // the "-" that reads the prompt from stdin
+		if r.Brief.Model != "" {
+			argv = append(argv, "--model", r.Brief.Model)
+		}
+		return append(argv, "--", r.Prompt), nil
+	}
+}
