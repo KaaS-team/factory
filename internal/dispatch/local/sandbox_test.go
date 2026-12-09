@@ -180,3 +180,81 @@ func TestBoxRuntimeRunsTheAgentFromTheWarmImage(t *testing.T) {
 		t.Fatalf("boxes created from %q, want the base then the warm image %q", creates, want)
 	}
 }
+
+// recordingService is a fake remote sandbox service that records each call. It holds no images, so
+// the first HasImage misses and runtime.Warm builds one; Snapshot then saves it.
+type recordingService struct {
+	mu      sync.Mutex
+	next    int
+	calls   []string
+	creates []string // the image each Create asked for
+	images  map[string]bool
+}
+
+func (s *recordingService) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	parts := strings.Split(strings.Trim(r.URL.Path, "/"), "/")
+	switch {
+	case r.Method == "GET" && parts[0] == "images":
+		s.calls = append(s.calls, "HasImage")
+		if !s.images[r.URL.Query().Get("ref")] {
+			http.NotFound(w, r)
+		}
+	case r.Method == "POST" && len(parts) == 1:
+		var spec struct{ Image string }
+		_ = json.NewDecoder(r.Body).Decode(&spec)
+		s.calls = append(s.calls, "Create")
+		s.creates = append(s.creates, spec.Image)
+		s.next++
+		_, _ = fmt.Fprintf(w, `{"id":"b%d"}`, s.next)
+	case r.Method == "POST" && len(parts) == 3 && parts[2] == "exec":
+		s.calls = append(s.calls, "Exec")
+		_, _ = w.Write([]byte(`{"exit":0}` + "\n"))
+	case r.Method == "POST" && len(parts) == 3 && parts[2] == "snapshot":
+		var req struct{ Ref string }
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		s.calls = append(s.calls, "Snapshot")
+		s.images[req.Ref] = true
+	case r.Method == "DELETE" && len(parts) == 2:
+		s.calls = append(s.calls, "Destroy")
+	default:
+		http.Error(w, "bad route", http.StatusBadRequest)
+	}
+}
+
+// #771: a remote run goes through runtime.Start, which calls runtime.Warm because the worktree has
+// a setup file. Each is called exactly once: one HasImage (Warm's probe), one warm build that ends
+// in Snapshot, and one agent box created from the warm image (Start's Create).
+func TestRemoteRuntimeStartsFromTheWarmImage(t *testing.T) {
+	svc := &recordingService{images: map[string]bool{}}
+	srv := httptest.NewServer(svc)
+	t.Cleanup(srv.Close)
+	t.Setenv("FACTORY_SANDBOX_URL", srv.URL)
+	t.Setenv("FACTORY_SANDBOX_TOKEN", "tok")
+	wt := t.TempDir()
+	setup := runtime.Setup{Image: "base", Run: []string{"echo ready"}}
+	if err := runtime.WriteSetup(wt, setup); err != nil {
+		t.Fatal(err)
+	}
+	d, err := New(t.Context(), Config{Worktrees: dirWorktrees{t.TempDir()}, Runtime: runtime.Remote, Now: time.Now})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd, err := d.command(t.Context(), []string{"/nonexistent/agent", "--go"}, wt, "factory/7-a1", []string{"A=1"}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("run: %v\n%s", err, out)
+	}
+	svc.mu.Lock()
+	defer svc.mu.Unlock()
+	want := []string{"HasImage", "Create", "Exec", "Snapshot", "Destroy", "Create", "Exec", "Destroy"}
+	if !slices.Equal(svc.calls, want) {
+		t.Fatalf("calls %v, want %v (Warm once, then Start once)", svc.calls, want)
+	}
+	if wantImg := []string{"base", setup.Ref()}; !slices.Equal(svc.creates, wantImg) {
+		t.Fatalf("create images %v, want %v: the agent box must start from the warm image", svc.creates, wantImg)
+	}
+}

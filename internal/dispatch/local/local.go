@@ -604,9 +604,8 @@ func exitErr(waitErr error, ps *os.ProcessState, stuckErr error) error {
 // command builds the agent process. With Sandbox set it is the jail helper, which applies the
 // restrictions and then execs argv with env as its whole environment.
 func (d *Dispatcher) command(ctx context.Context, argv []string, dir, branch string, env []string, cfgDir string) (*exec.Cmd, error) {
-	if d.cfg.Runtime == sandbox.BackendRemote {
-		return sandbox.Command(ctx, sandbox.Spec{Backend: sandbox.BackendRemote, Workdir: dir, AllowNet: true, Env: env}, argv[0], argv[1:]...)
-	}
+	// Every box runtime, "remote" included, goes through runtime.Command, whose helper calls
+	// runtime.Start and so runtime.Warm when the worktree has a setup file.
 	if runtime.Known(d.cfg.Runtime) {
 		return runtime.Command(ctx, d.cfg.Runtime, remote.CreateSpec{Workdir: dir, Env: env, AllowNet: true}, argv)
 	}

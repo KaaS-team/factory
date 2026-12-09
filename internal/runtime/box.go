@@ -17,7 +17,9 @@ import (
 const helperEnv = "FACTORY_RUNTIME_HELPER"
 
 // Known reports whether name is a runtime Open accepts.
-func Known(name string) bool { return name == Docker || name == Microsandbox || name == E2B }
+func Known(name string) bool {
+	return name == Docker || name == Microsandbox || name == E2B || name == Remote
+}
 
 type boxRequest struct {
 	Runtime string            `json:"runtime"`
