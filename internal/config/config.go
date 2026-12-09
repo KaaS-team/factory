@@ -76,6 +76,7 @@ type Notify struct {
 	EmailSMTP      string   `key:"email_smtp"`
 	EmailFrom      string   `key:"email_from"`
 	EmailTo        []string `key:"email_to"`
+	Sensitive      []string `key:"sensitive"` // paths whose change alerts; empty is notify.DefaultRules
 }
 
 // GitHubApp names a GitHub App installation the factory acts as. ID zero means no app: a token

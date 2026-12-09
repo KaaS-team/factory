@@ -23,7 +23,8 @@ const (
 	KindRetried = "retried"
 	// KindStalled is the loop steering a session that has not pushed for stall_after. Data: message.
 	KindStalled = "stalled"
-	// KindPushed is a newer push seen on a ticket's work branch. Data: attempt, branch.
+	// KindPushed is a newer push seen on a ticket's work branch. Data: attempt, branch, files when any (the
+	// branch's changed paths, for the sensitive-file alert).
 	KindPushed = "pushed"
 	// KindGate is a merge queue pass that ran the gate. Data: runs.
 	KindGate = "gate"

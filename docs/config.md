@@ -54,6 +54,7 @@ Keys under `models.` are open: any tier name takes a string.
 | `notify.email_smtp` | string | `""` | any layer may set it |
 | `notify.email_from` | string | `""` | any layer may set it |
 | `notify.email_to` | list | `[]` | any layer may set it |
+| `notify.sensitive` | list | `[]` | any layer may set it |
 | `landing.mode` | string | `"off"` | any layer may set it |
 | `landing.autopilot` | string | `"prod"` | any layer may set it |
 | `landing.threshold` | number | `0.9` | any layer may set it |

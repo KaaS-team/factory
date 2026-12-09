@@ -66,6 +66,7 @@ var layerRows = []layerRow{
 	{key: "notify.email_smtp", hi: "hi:25", lo: "lo:25"},
 	{key: "notify.email_from", hi: "hi@example.com", lo: "lo@example.com"},
 	{key: "notify.email_to", hi: "[a@example.com, b@example.com]", lo: "[a@example.com]", wantHi: "[a@example.com b@example.com]", wantLo: "[a@example.com]"},
+	{key: "notify.sensitive", hi: "[secrets/, ops/]", lo: "[secrets/]", wantHi: "[secrets/ ops/]", wantLo: "[secrets/]"},
 	{key: "landing.mode", hi: "trial", lo: "confident"},
 	{key: "landing.autopilot", hi: "stage", lo: "dev"},
 	{key: "landing.threshold", hi: "0.8", lo: "0.5"},
