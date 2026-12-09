@@ -5,8 +5,10 @@
 package main
 
 import (
+	"context"
 	"os"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -14,12 +16,41 @@ import (
 	eebudget "github.com/KaaS-team/factory/ee/budget"
 	"github.com/KaaS-team/factory/ee/contract"
 	"github.com/KaaS-team/factory/internal/budget"
+	"github.com/KaaS-team/factory/internal/notify"
 )
+
+// budgetAlertsPath records which budget alerts were sent in which window, so each fires once.
+const budgetAlertsPath = ".factory/state/budget-alerts.json"
 
 // defaultRunEstimateUSD is what a run is expected to cost when FACTORY_RUN_ESTIMATE_USD is unset.
 const defaultRunEstimateUSD = 0.25
 
-func init() { rootHooks = append(rootHooks, enforceBudgets) }
+func init() {
+	rootHooks = append(rootHooks, enforceBudgets)
+	budgetAlerts = sendBudgetAlerts
+}
+
+var budgetAlertsMu sync.Mutex
+
+// sendBudgetAlerts sends out the alerts the repo's budgets and spend rows have newly reached: 80%
+// and 100% of each day and month limit, once per window.
+func sendBudgetAlerts(ctx context.Context, out notify.Notifier) error {
+	budgetAlertsMu.Lock()
+	defer budgetAlertsMu.Unlock()
+	bs, err := budget.Load(budget.DefaultPath)
+	if err != nil || len(bs) == 0 {
+		return err
+	}
+	rows, err := loadSpend(spendPath)
+	if err != nil {
+		return err
+	}
+	b, err := eebudget.FromLegacy(eebudget.Config{Path: budgetAlertsPath, Notify: out}, bs, rows)
+	if err != nil {
+		return err
+	}
+	return b.Alert(ctx)
+}
 
 // enforceBudgets makes the dispatch guard refuse a run whose team has less left than a run is
 // expected to cost. Limits and spend are read from the repo on every check.
@@ -39,7 +70,7 @@ func enforceBudgets(*cobra.Command) {
 			if err != nil {
 				return nil, err
 			}
-			return eebudget.FromLegacy(bs, rows, time.Now())
+			return eebudget.FromLegacy(eebudget.Config{Now: time.Now}, bs, rows)
 		},
 	})
 }
