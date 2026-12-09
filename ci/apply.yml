@@ -1,0 +1,64 @@
+name: apply
+
+# The write half of propose and apply (#770). An agent session holds only a proposal token
+# (pkg/sandbox/egress KindProposal): it reads, comments and opens pull requests, but cannot push.
+# It ends by uploading proposal.json as an artifact named "proposal" on its own run. This job is
+# the only holder of a write token: it threat-scans that proposal with `factory apply` and pushes
+# the result to a branch only when the scan is clean. A refused proposal exits 3, writes nothing
+# and fails the run with each finding in the log.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: The agent run whose "proposal" artifact holds proposal.json
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ inputs.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: go.mod
+
+      # Built from the trusted checkout before the proposal touches it, so a proposal cannot
+      # change the scanner that judges it.
+      - name: Build factory
+        run: go build -o "$RUNNER_TEMP/factory" ./cmd/factory
+
+      - name: Download the proposal
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          set -euo pipefail
+          case "$RUN_ID" in '' | *[!0-9]*) echo "run_id must be a run number" >&2; exit 1 ;; esac
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name proposal --dir "$RUNNER_TEMP/proposal"
+
+      - name: Threat-scan and apply the proposal
+        run: '"$RUNNER_TEMP/factory" apply "$RUNNER_TEMP/proposal/proposal.json" --dir .'
+
+      - name: Push the applied change
+        env:
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          set -euo pipefail
+          branch="factory/apply-$RUN_ID"
+          git switch -c "$branch"
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -s -m "apply: proposal from run $RUN_ID"
+          git push origin "$branch"
+          echo "Pushed $branch; open the pull request from it." >> "$GITHUB_STEP_SUMMARY"
