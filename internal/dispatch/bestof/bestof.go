@@ -13,8 +13,10 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/KaaS-team/factory/internal/agent"
+	"github.com/KaaS-team/factory/internal/gate"
 	"github.com/KaaS-team/factory/internal/gitx"
 )
 
@@ -32,6 +34,30 @@ func Command(argv ...string) Gate {
 		}
 		return nil
 	}
+}
+
+// Verified is a Gate that runs the repo's gate command in the worktree and passes only on the
+// GREEN FACTORY_GATES line, the same verdict the merge queue's verify takes (internal/gate).
+func Verified(command string, timeout time.Duration) Gate {
+	return func(ctx context.Context, dir string) error {
+		res := gate.Run(ctx, gate.Spec{Command: command, Dir: dir, Timeout: timeout})
+		if !res.Green() {
+			return fmt.Errorf("gates not green: %s", res.Tail)
+		}
+		return nil
+	}
+}
+
+// Spread returns n agents drawn from as in turn, so one agent asked for n attempts runs n times.
+func Spread(as []agent.Agent, n int) []agent.Agent {
+	if len(as) == 0 {
+		return nil
+	}
+	out := make([]agent.Agent, n)
+	for i := range out {
+		out[i] = as[i%len(as)]
+	}
+	return out
 }
 
 // tail is the last 2 KiB of a gate's output, enough to say why it failed.
