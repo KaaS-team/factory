@@ -3,10 +3,12 @@ package remote
 import (
 	"bytes"
 	"context"
+	"encoding/csv"
 	"errors"
 	"fmt"
 	"io"
 	"os/exec"
+	"path/filepath"
 	"strings"
 )
 
@@ -46,7 +48,8 @@ func (d Docker) run(ctx context.Context, stdin io.Reader, stdout, stderr io.Writ
 	}
 }
 
-// Create starts a container from spec.Image that idles until Destroy. Without AllowNet it has no network.
+// Create starts a container from spec.Image that idles until Destroy. Without AllowNet it has no
+// network. A Workdir is the host worktree: it is bind-mounted at the same path and is the working dir.
 func (d Docker) Create(ctx context.Context, spec CreateSpec) (string, error) {
 	if spec.Image == "" {
 		return "", errors.New("docker: create needs an image")
@@ -56,7 +59,11 @@ func (d Docker) Create(ctx context.Context, spec CreateSpec) (string, error) {
 		args = append(args, "--network", "none")
 	}
 	if spec.Workdir != "" {
-		args = append(args, "-w", spec.Workdir)
+		mount, err := bindMount(spec.Workdir)
+		if err != nil {
+			return "", err
+		}
+		args = append(args, "--mount", mount, "-w", spec.Workdir)
 	}
 	for _, e := range spec.Env {
 		args = append(args, "-e", e)
@@ -71,6 +78,22 @@ func (d Docker) Create(ctx context.Context, spec CreateSpec) (string, error) {
 		return "", errors.New("docker: create returned no id")
 	}
 	return id, nil
+}
+
+// bindMount is the --mount value that binds the host dir dir at the same path in the box, so an
+// agent there reads and writes the worktree. Docker parses the value as one CSV record, so a path
+// with a comma or quote is quoted rather than split.
+func bindMount(dir string) (string, error) {
+	if !filepath.IsAbs(dir) {
+		return "", fmt.Errorf("docker: workdir %q is not an absolute path", dir)
+	}
+	var b strings.Builder
+	w := csv.NewWriter(&b)
+	if err := w.Write([]string{"type=bind", "source=" + dir, "target=" + dir}); err != nil {
+		return "", err
+	}
+	w.Flush()
+	return strings.TrimSuffix(b.String(), "\n"), w.Error()
 }
 
 // Exec runs argv in the container. A non-zero exit status comes back as *ExitError.

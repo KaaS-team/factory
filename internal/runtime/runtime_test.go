@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/http/httptest"
 	"os"
 	"os/exec"
@@ -144,7 +145,9 @@ func TestConformanceRemoteClient(t *testing.T) {
 // dockerImage is a small image the Docker test pulls once.
 const dockerImage = "busybox:1.36"
 
-func TestConformanceDocker(t *testing.T) {
+// dockerBin returns the docker binary with dockerImage present, or skips t.
+func dockerBin(t *testing.T) string {
+	t.Helper()
 	if testing.Short() {
 		t.Skip("docker test skipped in -short")
 	}
@@ -155,7 +158,41 @@ func TestConformanceDocker(t *testing.T) {
 	if exec.Command(bin, "image", "inspect", dockerImage).Run() != nil && exec.Command(bin, "pull", dockerImage).Run() != nil {
 		t.Skip("cannot pull " + dockerImage)
 	}
-	conformance(t, remote.Docker{Bin: bin}, dockerImage)
+	return bin
+}
+
+func TestConformanceDocker(t *testing.T) {
+	conformance(t, remote.Docker{Bin: dockerBin(t)}, dockerImage)
+}
+
+// TestDockerBoxSeesWorktree starts a docker box for a worktree the way MaybeEnter does and checks
+// the agent inside reads the repo's files and its writes land back in the worktree. The comma in
+// the path checks the mount value is quoted.
+func TestDockerBoxSeesWorktree(t *testing.T) {
+	rt := remote.Docker{Bin: dockerBin(t)}
+	dir := filepath.Join(t.TempDir(), "work,tree")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "README.md"), []byte("repo file\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	id, err := runtime.Start(t.Context(), rt, dir, remote.CreateSpec{Image: dockerImage, Workdir: dir}, io.Discard)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = rt.Destroy(context.Background(), id) })
+	var out, errOut bytes.Buffer
+	if err := rt.Exec(t.Context(), id, []string{"sh", "-c", "pwd; cat README.md; echo agent > out.txt"}, &out, &errOut); err != nil {
+		t.Fatalf("exec in box: %v: %s", err, errOut.String())
+	}
+	if want := dir + "\nrepo file\n"; out.String() != want {
+		t.Fatalf("box output %q, want %q", out.String(), want)
+	}
+	got, err := os.ReadFile(filepath.Join(dir, "out.txt"))
+	if err != nil || string(got) != "agent\n" {
+		t.Fatalf("box write did not reach the worktree: %q, %v", got, err)
+	}
 }
 
 func TestSetupFile(t *testing.T) {
