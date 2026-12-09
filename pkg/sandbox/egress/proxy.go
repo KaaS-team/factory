@@ -161,14 +161,8 @@ func (p *Proxy) forward(ctx context.Context, req *http.Request, host, port strin
 	if req.Header.Get("Upgrade") != "" {
 		return refusal("egress: upgrades are not proxied")
 	}
-	for k, vs := range req.Header {
-		for i, v := range vs {
-			x, err := p.Secrets.Expand(host, v)
-			if err != nil {
-				return refusal(err.Error())
-			}
-			req.Header[k][i] = x
-		}
+	if err := p.Secrets.ExpandRequest(host, req); err != nil {
+		return refusal(err.Error())
 	}
 	req.RequestURI = ""
 	req.Header.Del("Proxy-Connection")
