@@ -1,0 +1,1101 @@
+=== factory 
+Plan work into tickets and run them on parallel coding-agent sessions
+
+Usage:
+  factory [command]
+
+Available Commands:
+  a2a            Serve the factory as an A2A agent
+  add            Pin a file from a GitHub repository (MIT or Apache-2.0 only) in factory.lock
+  apply          Threat-scan an agent's proposal file and write its changes only when the scan is clean
+  ask            Ask a read-only question about a running or finished ticket, answered from its ledger and transcript
+  attention      List what needs a person: approvals, refusals, stops and missing proof
+  audit          Read the audit log of what the factory did
+  board          Open the terminal board
+  browsercheck   Run browser steps in headless Chrome and print one FACTORY_GATES line
+  cancel         Cancel a ticket's running session
+  checkpoint     Snapshot and restore the worktree around an agent session
+  completion     Generate the autocompletion script for the specified shell
+  config         Read resolved configuration
+  dashboard      Serve the fleet web app: board, attention inbox and run timelines
+  design         Make design edits to a JSX tree without a coding agent
+  dispatch       Start a session for a ticket now
+  doctor         Check the tools and settings the factory needs
+  eval           Run the fixtures matrix and write a scorecard
+  first-run      Audit this repo and show what the factory would fix, at no cost
+  help           Help about any command
+  init           Write .factory/factory.yaml from a tier preset
+  intake         Take work from Slack and Sentry
+  learn          Open the lessons PR, or with --export print lessons as JSONL (--all: every registered repo)
+  logs           Print what a ticket's session is doing
+  manage         Watch active runs: nudge or restart stalled ones, handle failing CI, feed review comments back
+  mcp            Serve the factory to Claude Code over stdio, or over HTTP with --http (MCP)
+  merge          Run one merge queue round under the landing policy (mode off by default: lands nothing)
+  metrics        Cost per accepted outcome per workflow or team, or per prompt variant of one workflow
+  onboard        Detect this repo, write a starter shadow config and list what is missing
+  open           Print the worktree of a ticket's latest run, or open it in t3code with --t3
+  packs          Inspect the packs pinned in factory.lock
+  plan           Turn a goal, epic or spec into a ticket DAG; --approve files it
+  plan-review    Review a plan in the terminal: its epic, tickets and acceptance criteria; approve or revise
+  program        Run an epic as a program: a tech lead dispatches worker tickets and adjusts the plan
+  queue          Show tickets ready to run and the merge queue
+  ready          Open the first-run readiness report: checks, fixes, and a key to apply them
+  repomap        Print a ranked, token-budgeted symbol map of the repository for a context pack
+  report         Show tokens per merged PR, rework, human touches and cycle time (operator only)
+  resume         Continue a stack or program run from its state on disk after a crash
+  retry          Queue a new attempt for a ticket
+  review         Run the check packs in .factory/checks against the uncommitted changes, edits returned as patches
+  review-dismiss Record a review finding as wrong so the review stops repeating it
+  run            Run the factory; --headless streams one JSON event per line
+  serve          Run the factory loop as a service with /healthz, /readyz and /events
+  shadow         Summarize what shadow mode would have dispatched
+  smoke          Run the loop once against a sandbox GitHub repository with a fake agent
+  stack          Open an epic's plan as a stack of branches and PRs, each based on the one below
+  status         Show the board, one row per slot
+  steer          Send a message to a ticket's running session
+  triage         Classify a ticket and decide: proceed, needs-info, duplicate or refused
+  upgrade        Replace this binary with the latest factory release
+  version        Print the factory version
+  worker         Run a self-hosted worker, or the plane that leases to it
+
+Flags:
+  -h, --help      help for factory
+  -v, --version   version for factory
+
+Use "factory [command] --help" for more information about a command.
+
+=== factory a2a
+Serve the factory as an A2A agent
+
+Usage:
+  factory a2a [flags]
+
+Flags:
+      --addr string          listen address (default "127.0.0.1:8787")
+      --audit-log string     file that gets one JSON line per call (default ".factory/a2a-audit.jsonl")
+  -h, --help                 help for a2a
+      --signing-key string   ECDSA P-256 PEM key that signs the agent card (a new key per start when empty)
+
+=== factory add
+Pin a file from a GitHub repository (MIT or Apache-2.0 only) in factory.lock
+
+Usage:
+  factory add <repo>#<path>[@ref] [flags]
+
+Flags:
+  -h, --help          help for add
+      --kind string   skill, agent, workflow or check (default: from the path)
+      --root string   repository root holding factory.lock and .factory/cache (default ".")
+
+=== factory apply
+Reads one proposal (task, egress allowlist, changes) strictly, runs the threat scan for secrets,
+CI or hook edits, paths that leave the checkout and exfiltration, and writes the changes under
+--dir only when the scan finds nothing. A refused proposal writes nothing, prints each finding
+and exits 3.
+
+Usage:
+  factory apply <proposal.json> [flags]
+
+Flags:
+      --dir string   checkout to write the changes into (default ".")
+  -h, --help         help for apply
+
+=== factory ask
+Ask a read-only question about a running or finished ticket, answered from its ledger and transcript
+
+Usage:
+  factory ask <ticket> <question...> [flags]
+
+Flags:
+  -h, --help   help for ask
+      --json   print the answer as JSON
+
+=== factory attention
+List what needs a person: approvals, refusals, stops and missing proof
+
+Usage:
+  factory attention [flags]
+  factory attention [command]
+
+Available Commands:
+  resolve     Close an attention item with one of its allowed actions
+
+Flags:
+      --file string   attention store file (default ".factory/attention.json")
+  -h, --help          help for attention
+
+Use "factory attention [command] --help" for more information about a command.
+
+=== factory attention resolve
+Close an attention item with one of its allowed actions
+
+Usage:
+  factory attention resolve <id> <approve|reject|retry|dismiss> [flags]
+
+Flags:
+  -h, --help   help for resolve
+
+=== factory audit
+Read the audit log of what the factory did
+
+Usage:
+  factory audit [command]
+
+Available Commands:
+  export      Print audit records from the last --since, as jsonl or csv
+
+Flags:
+  -h, --help   help for audit
+
+Use "factory audit [command] --help" for more information about a command.
+
+=== factory audit export
+Print audit records from the last --since, as jsonl or csv
+
+Usage:
+  factory audit export [flags]
+
+Flags:
+      --format string   jsonl or csv (default "jsonl")
+  -h, --help            help for export
+      --since string    how far back to read, such as 7d or 12h (default "7d")
+
+=== factory board
+Open the terminal board
+
+Usage:
+  factory board [flags]
+
+Flags:
+  -h, --help            help for board
+      --operator        show tokens against budget on each card
+      --replay string   play a recorded headless event stream (NDJSON) instead of a live fleet
+      --speed float     replay speed: 10 plays ten times faster than recorded (default 1)
+
+=== factory browsercheck
+Run browser steps in headless Chrome and print one FACTORY_GATES line
+
+Usage:
+  factory browsercheck [flags]
+
+Flags:
+  -h, --help             help for browsercheck
+      --out string       directory for screenshots (default ".factory/browser-out")
+      --profile string   Chrome user-data-dir whose Default profile is copied, without caches, for the run
+      --secrets string   YAML file of secrets for type_secret steps; values are never printed
+      --steps string     YAML file of browser steps (default ".factory/browser-steps.yaml")
+
+=== factory cancel
+Cancel a ticket's running session
+
+Usage:
+  factory cancel <ticket> [flags]
+
+Flags:
+  -h, --help   help for cancel
+
+=== factory checkpoint
+Snapshot and restore the worktree around an agent session
+
+Usage:
+  factory checkpoint [command]
+
+Available Commands:
+  diff        List the paths that differ between run N and the worktree now
+  drop        Delete a session's snapshots
+  reap        Delete snapshots and scratch dirs left by sessions that never ended
+  restore     Put the worktree back as run N saved it
+  save        Snapshot tracked, staged and untracked files as run N
+
+Flags:
+  -h, --help   help for checkpoint
+
+Use "factory checkpoint [command] --help" for more information about a command.
+
+=== factory checkpoint diff
+List the paths that differ between run N and the worktree now
+
+Usage:
+  factory checkpoint diff <session> <run> [flags]
+
+Flags:
+  -h, --help   help for diff
+
+=== factory checkpoint drop
+Delete a session's snapshots
+
+Usage:
+  factory checkpoint drop <session> [flags]
+
+Flags:
+  -h, --help   help for drop
+
+=== factory checkpoint reap
+Delete snapshots and scratch dirs left by sessions that never ended
+
+Usage:
+  factory checkpoint reap [flags]
+
+Flags:
+  -h, --help   help for reap
+
+=== factory checkpoint restore
+Put the worktree back as run N saved it
+
+Usage:
+  factory checkpoint restore <session> <run> [flags]
+
+Flags:
+  -h, --help   help for restore
+
+=== factory checkpoint save
+Snapshot tracked, staged and untracked files as run N
+
+Usage:
+  factory checkpoint save <session> <run> [flags]
+
+Flags:
+  -h, --help   help for save
+
+=== factory config
+Read resolved configuration
+
+Usage:
+  factory config [command]
+
+Available Commands:
+  explain     Print which layer set a key and which layers it overrode
+  get         Print the resolved value of a key
+
+Flags:
+  -h, --help   help for config
+
+Use "factory config [command] --help" for more information about a command.
+
+=== factory config explain
+Print which layer set a key and which layers it overrode
+
+Usage:
+  factory config explain <key> [flags]
+
+Flags:
+  -h, --help   help for explain
+
+=== factory config get
+Print the resolved value of a key
+
+Usage:
+  factory config get <key> [flags]
+
+Flags:
+  -h, --help   help for get
+
+=== factory dashboard
+Serve the fleet web app: board, attention inbox and run timelines
+
+Usage:
+  factory dashboard [flags]
+
+Flags:
+      --addr string     listen address (loopback by default) (default "127.0.0.1:8787")
+      --allow-actions   let the local user retry, cancel, steer and resolve attention items
+  -h, --help            help for dashboard
+      --operator        show usage and budget numbers
+
+=== factory design
+Make design edits to a JSX tree without a coding agent
+
+Usage:
+  factory design [command]
+
+Available Commands:
+  edit        Apply edit requests (a JSON list of requests) to a file and print the diff without writing it
+  stamp       Give every JSX element under dir one unique oid
+  tweak       Apply a design delta (a file under dir) to the tree; fail when the edit needs an agent
+
+Flags:
+  -h, --help          help for design
+      --jail          run the pack under the sandbox with no network and only the tree writable
+      --pack string   directory of the design pack (default "packs/design")
+
+Use "factory design [command] --help" for more information about a command.
+
+=== factory design edit
+Apply edit requests (a JSON list of requests) to a file and print the diff without writing it
+
+Usage:
+  factory design edit <dir> <file> <requests.json> [flags]
+
+Flags:
+  -h, --help        help for edit
+      --strip-ids   leave no data-oid or move key in the result
+
+Global Flags:
+      --jail          run the pack under the sandbox with no network and only the tree writable
+      --pack string   directory of the design pack (default "packs/design")
+
+=== factory design stamp
+Give every JSX element under dir one unique oid
+
+Usage:
+  factory design stamp <dir> [flags]
+
+Flags:
+  -h, --help   help for stamp
+
+Global Flags:
+      --jail          run the pack under the sandbox with no network and only the tree writable
+      --pack string   directory of the design pack (default "packs/design")
+
+=== factory design tweak
+Apply a design delta (a file under dir) to the tree; fail when the edit needs an agent
+
+Usage:
+  factory design tweak <dir> <delta> [flags]
+
+Flags:
+  -h, --help   help for tweak
+
+Global Flags:
+      --jail          run the pack under the sandbox with no network and only the tree writable
+      --pack string   directory of the design pack (default "packs/design")
+
+=== factory dispatch
+Start a session for a ticket now
+
+Usage:
+  factory dispatch <ticket> [flags]
+
+Flags:
+  -h, --help   help for dispatch
+
+=== factory docs
+Print a generated reference document
+
+Usage:
+  factory docs [command]
+
+Available Commands:
+  cli         Print the CLI reference from the command tree
+  config      Print the config reference from internal/config
+
+Flags:
+  -h, --help   help for docs
+
+Use "factory docs [command] --help" for more information about a command.
+
+=== factory docs cli
+Print the CLI reference from the command tree
+
+Usage:
+  factory docs cli [flags]
+
+Flags:
+  -h, --help   help for cli
+
+=== factory docs config
+Print the config reference from internal/config
+
+Usage:
+  factory docs config [flags]
+
+Flags:
+  -h, --help   help for config
+
+=== factory doctor
+Check the tools and settings the factory needs
+
+Usage:
+  factory doctor [flags]
+
+Flags:
+  -h, --help   help for doctor
+
+=== factory eval
+Run the fixtures matrix and write a scorecard
+
+Usage:
+  factory eval [flags]
+  factory eval [command]
+
+Available Commands:
+  check       Lint the fixtures; exit 1 when one is malformed
+  compare     Compare two sets of trajectory files offline
+  diff        Compare two scorecards; exit 1 when the new one is worse
+  replay      Print the spans a run recorded, gate spans with their triggered flag
+  run         Run one split of the fixtures matrix and write a scorecard
+  splits      Print pass rate per split, dev and holdout side by side
+  stats       Summarise trajectory files offline
+
+Flags:
+      --agent string      agent preset name, never a model name (required)
+      --arm strings       arms to run: preset, control (bare-bash baseline) (default [preset])
+      --fixtures string   directory of fixtures (default "evals/fixtures")
+      --format string     edit format axis, e.g. diff or whole
+  -h, --help              help for eval
+      --out string        directory the scorecard is written to (default "evals")
+      --packs string      packs lock file the run used, e.g. factory.lock
+      --redo              rerun tickets --run-dir already finished
+      --replay            re-score the outputs stored in --run-dir without dispatching
+      --run-dir string    keep results and trajectories here so a killed run resumes
+      --split string      samples to run: dev (default) or holdout; holdout runs only when named (default "dev")
+      --tries int         tries per ticket; the scorecard gets pass_rate_1..N (default 1)
+      --workflow string   workflow name (required)
+
+Use "factory eval [command] --help" for more information about a command.
+
+=== factory eval check
+Checks every fixture for its required file and keys, its seed, and a hidden directory per ticket.
+--fix writes back only what the tree determines: the name and the seed key.
+
+Usage:
+  factory eval check [flags]
+
+Flags:
+      --fix               write back the data the tree determines
+      --fixtures string   directory of fixtures (default "evals/fixtures")
+  -h, --help              help for check
+
+=== factory eval compare
+Compare two sets of trajectory files offline
+
+Usage:
+  factory eval compare <old> <new> [flags]
+
+Flags:
+  -h, --help   help for compare
+
+=== factory eval diff
+Prints pass rate, main green rate, tokens per merged PR and median wall time with deltas.
+Exits 1 when the new scorecard is worse on pass rate or on tokens per merged PR (more than 10% up).
+
+Usage:
+  factory eval diff <old.json> <new.json> [flags]
+
+Flags:
+  -h, --help   help for diff
+
+=== factory eval replay
+Print the spans a run recorded, gate spans with their triggered flag
+
+Usage:
+  factory eval replay <run.trace.jsonl> [flags]
+
+Flags:
+  -h, --help   help for replay
+
+=== factory eval run
+Same as the bare eval command. --split dev (the default) runs the dev samples. Holdout samples run only with --split holdout.
+
+Usage:
+  factory eval run [flags]
+
+Flags:
+      --agent string      agent preset name, never a model name (required)
+      --arm strings       arms to run: preset, control (bare-bash baseline) (default [preset])
+      --fixtures string   directory of fixtures (default "evals/fixtures")
+      --format string     edit format axis, e.g. diff or whole
+  -h, --help              help for run
+      --out string        directory the scorecard is written to (default "evals")
+      --packs string      packs lock file the run used, e.g. factory.lock
+      --redo              rerun tickets --run-dir already finished
+      --replay            re-score the outputs stored in --run-dir without dispatching
+      --run-dir string    keep results and trajectories here so a killed run resumes
+      --split string      samples to run: dev (default) or holdout; holdout runs only when named (default "dev")
+      --tries int         tries per ticket; the scorecard gets pass_rate_1..N (default 1)
+      --workflow string   workflow name (required)
+
+=== factory eval splits
+Reads one or more scorecards, puts each ticket in dev or holdout by the hash of its sample id, and prints both pass rates in one table.
+
+Usage:
+  factory eval splits <scorecard.json>... [flags]
+
+Flags:
+  -h, --help   help for splits
+
+=== factory eval stats
+Summarise trajectory files offline
+
+Usage:
+  factory eval stats <trajectories> [flags]
+
+Flags:
+  -h, --help   help for stats
+
+=== factory first-run
+Audit this repo and show what the factory would fix, at no cost
+
+Usage:
+  factory first-run [flags]
+
+Flags:
+      --annotations string   reason-tagged suppressions file; the default is optional (default ".factory/annotations.yml")
+      --dir string           the repository --ready checks (default ".")
+      --dry-run              stop after the report; say what would be dispatched
+      --fix                  dispatch one build for the first covered finding and open a draft pull request; with --ready, repair failed checks in place instead
+      --gh string            also audit this GitHub repo (owner/repo)
+  -h, --help                 help for first-run
+      --ready                check the repo is ready for agents: builds, tests, AGENTS.md, gate script, CI, branch protection; with --fix, repair what can be repaired in place
+      --sarif string         also write the findings to this file as SARIF 2.1.0
+
+=== factory init
+Write .factory/factory.yaml from a tier preset
+
+Usage:
+  factory init [flags]
+
+Flags:
+      --accessible          plain numbered prompts instead of the full-screen form
+      --dir string          repo root to write into (default ".")
+      --dispatcher string   dispatcher: local, claude-cloud, fire, k8s; default local
+      --force               overwrite an existing .factory/factory.yaml
+  -h, --help                help for init
+      --repo string         owner/name; default from the origin remote
+      --tier string         tier preset: solo, startup, scaleup, enterprise, regulated, oss
+      --tracker string      tracker: github, linear, jira, gitlab, azure, plane, asana, clickup; github needs owner/name from --repo or the origin remote
+      --yes                 run without prompts; needs --tier and --tracker (without it, init needs a terminal)
+
+=== factory intake
+Take work from Slack and Sentry
+
+Usage:
+  factory intake [command]
+
+Available Commands:
+  serve       Serve the Slack events and Sentry webhook endpoints
+
+Flags:
+  -h, --help   help for intake
+
+Use "factory intake [command] --help" for more information about a command.
+
+=== factory intake serve
+Secrets are read from the named environment variables, never from flags. A source whose secret variable is unset is not served. The HTTP API needs an identity provider and is mounted by the enterprise build.
+
+Usage:
+  factory intake serve [flags]
+
+Flags:
+      --addr string                listen address (default "127.0.0.1:8787")
+  -h, --help                       help for serve
+      --sentry-secret-env string   env var holding the Sentry client secret (default "FACTORY_SENTRY_CLIENT_SECRET")
+      --slack-secret-env string    env var holding the Slack signing secret (default "FACTORY_SLACK_SIGNING_SECRET")
+      --slack-token-env string     env var holding the Slack bot token (default "FACTORY_SLACK_BOT_TOKEN")
+      --store string               ticket file (default ".factory/intake/tickets.jsonl")
+
+=== factory learn
+Open the lessons PR, or with --export print lessons as JSONL (--all: every registered repo)
+
+Usage:
+  factory learn [flags]
+
+Flags:
+      --all      cover every registered repo
+      --export   print lessons as JSONL instead of opening a PR; writes no database
+  -h, --help     help for learn
+
+=== factory logs
+Print what a ticket's session is doing
+
+Usage:
+  factory logs <ticket> [flags]
+
+Flags:
+  -f, --follow              keep polling until the session ends
+  -h, --help                help for logs
+      --interval duration   poll interval for --follow (default 5s)
+      --json                print one JSON event per line
+
+=== factory manage
+Watch active runs: nudge or restart stalled ones, handle failing CI, feed review comments back
+
+Usage:
+  factory manage [flags]
+
+Flags:
+      --every duration           time between passes (default 5m0s)
+  -h, --help                     help for manage
+      --once                     run one pass and exit
+      --restart-after duration   no progress for this long: queue a new attempt (0 = never) (default 2h0m0s)
+      --stall-after duration     no progress for this long: send a nudge (default 30m0s)
+
+=== factory mcp
+Serve the factory to Claude Code over stdio, or over HTTP with --http (MCP)
+
+Usage:
+  factory mcp [flags]
+
+Flags:
+  -h, --help                  help for mcp
+      --http string           serve streamable HTTP at /mcp on this address (default host 127.0.0.1); with FACTORY_OIDC_ISSUER and FACTORY_OIDC_AUDIENCE it requires OIDC bearer tokens; otherwise the static token is read from FACTORY_MCP_TOKEN
+      --read-only             serve only the read tools; write tools are refused
+      --resource-url string   public URL of the /mcp endpoint, published in the protected resource metadata (default: FACTORY_OIDC_AUDIENCE when it is a URL)
+
+=== factory merge
+Reads the queued changes from --changes (a JSON list, - for stdin) and runs one round:
+every change is decided under landing.mode, landing.autopilot and the hard limits, the eligible ones
+are tested as stacked prefixes with landing.test_cmd, and in confident mode the longest green prefix
+lands with landing.land_cmd. Mode off runs no hook. Mode trial runs the tests and lands nothing.
+After a landing, the revert watch runs only when landing.revert_watch is true.
+
+Usage:
+  factory merge [flags]
+
+Flags:
+      --changes string                JSON list of queued changes: id, branch, files, lines, confidence, ci, approved (- for stdin)
+  -h, --help                          help for merge
+      --landing.autopilot string      overrides config key landing.autopilot
+      --landing.ci_cmd string         overrides config key landing.ci_cmd
+      --landing.denied strings        paths no landed change may touch (glob, or dir/**)
+      --landing.land_cmd string       overrides config key landing.land_cmd
+      --landing.max_batch string      overrides config key landing.max_batch
+      --landing.max_files string      overrides config key landing.max_files
+      --landing.max_lines string      overrides config key landing.max_lines
+      --landing.mode string           overrides config key landing.mode
+      --landing.revert_cmd string     overrides config key landing.revert_cmd
+      --landing.revert_watch string   overrides config key landing.revert_watch
+      --landing.test_cmd string       overrides config key landing.test_cmd
+      --landing.threshold string      overrides config key landing.threshold
+      --landing.watch_window string   overrides config key landing.watch_window
+
+=== factory metrics
+Cost per accepted outcome per workflow or team, or per prompt variant of one workflow
+
+Usage:
+  factory metrics [flags]
+
+Flags:
+      --by string         group by workflow or team (default "workflow")
+  -h, --help              help for metrics
+      --json              print JSON
+      --since string      window start, RFC 3339 or YYYY-MM-DD (inclusive)
+      --team string       only this team
+      --until string      window end, RFC 3339 or YYYY-MM-DD (exclusive)
+      --workflow string   compare the prompt variants of this workflow
+
+=== factory onboard
+Detect this repo, write a starter shadow config and list what is missing
+
+Usage:
+  factory onboard [flags]
+
+Flags:
+      --dir string             the repository to onboard (default ".")
+      --dry-run                show the config and the gaps; write nothing
+      --force                  overwrite an existing .factory/factory.yaml
+  -h, --help                   help for onboard
+      --tier factory init      starter tier preset, as in factory init (default "solo")
+      --tracker factory init   issue tracker, as in factory init (default "github")
+
+=== factory open
+Print the worktree of a ticket's latest run, or open it in t3code with --t3
+
+Usage:
+  factory open <ticket> [flags]
+
+Flags:
+  -h, --help   help for open
+      --t3     open the worktree in t3code (needs t3code or t3 on PATH)
+
+=== factory packs
+Inspect the packs pinned in factory.lock
+
+Usage:
+  factory packs [command]
+
+Available Commands:
+  install     Install a pack from a signed catalogue
+  list        Print each lock entry
+  match       List the skill packs whose paths or keywords match
+  migrate     Run a migration pack pinned in factory.lock over the repository
+  run         Run a command and retry it while the manifest's success checks fail
+  upgrade     Bump pinned packs to their newest upstream when the eval says it is not worse
+  verify      Re-hash the cache against factory.lock
+
+Flags:
+  -h, --help   help for packs
+
+Use "factory packs [command] --help" for more information about a command.
+
+=== factory packs install
+Install a pack from a signed catalogue
+
+Usage:
+  factory packs install <name>[@version] [flags]
+
+Flags:
+      --catalogue string   catalogue file or URL; its signature is read from <catalogue>.sig
+  -h, --help               help for install
+      --pubkey string      base64 ed25519 public key (default: $FACTORY_PACKS_PUBKEY)
+      --root string        repository root holding factory.lock and .factory/cache (default ".")
+
+=== factory packs list
+Print each lock entry
+
+Usage:
+  factory packs list [flags]
+
+Flags:
+  -h, --help          help for list
+      --json          print JSON
+      --root string   repository root holding factory.lock and .factory/cache (default ".")
+
+=== factory packs match
+List the skill packs whose paths or keywords match
+
+Usage:
+  factory packs match <dir> [flags]
+
+Flags:
+  -h, --help           help for match
+      --path strings   a file the task touches (repeatable)
+      --text string    the task text
+
+=== factory packs migrate
+Run a migration pack pinned in factory.lock over the repository
+
+Usage:
+  factory packs migrate <owner/repo#path> [flags]
+
+Flags:
+  -h, --help          help for migrate
+      --root string   repository root holding factory.lock and .factory/cache (default ".")
+
+=== factory packs run
+Run a command and retry it while the manifest's success checks fail
+
+Usage:
+  factory packs run <pack.yaml> -- <command> [args] [flags]
+
+Flags:
+  -h, --help          help for run
+      --root string   repository root holding factory.lock and .factory/cache (default ".")
+      --unlocked      run a pack that is not pinned in factory.lock (local authoring only)
+
+=== factory packs upgrade
+Bump pinned packs to their newest upstream when the eval says it is not worse
+
+Usage:
+  factory packs upgrade [flags]
+
+Flags:
+      --baseline string    scorecard JSON of the pinned version
+      --cache string       directory for cached bare repositories (default: factory-packs under the system temp dir)
+      --candidate string   scorecard JSON of the new version
+      --dir string         directory holding factory.lock (default ".")
+      --dry-run            report what would change and write nothing
+  -h, --help               help for upgrade
+      --remote string      base URL packs are cloned from (default "https://github.com")
+      --tolerance float    largest allowed rise in tokens per merged PR, as a fraction (default 0.05)
+
+=== factory packs verify
+Re-hash the cache against factory.lock
+
+Usage:
+  factory packs verify [flags]
+
+Flags:
+  -h, --help          help for verify
+      --root string   repository root holding factory.lock and .factory/cache (default ".")
+
+=== factory plan
+Turn a goal, epic or spec into a ticket DAG; --approve files it
+
+Usage:
+  factory plan [goal] [flags]
+
+Flags:
+      --approve           file the tickets (or write the ranks); without it nothing is written
+      --epic n            read the spec and tickets from epic issue n
+      --from-prd file     read a PRD from file and draft the epic and ordered tickets from it
+  -h, --help              help for plan
+      --json              print the DAG as JSON
+      --rank method       rank ready tickets by method (rice or wsjf) from their Score line; with --approve write the priorities
+      --repo-dir string   the repository the agent reads when drafting from a goal (default: here)
+      --slice             cut straight dependency chains into units of about 30 minutes, one PR each
+      --spec file         read the spec and tickets from file
+
+=== factory plan-review
+Review a plan in the terminal: its epic, tickets and acceptance criteria; approve or revise
+
+Usage:
+  factory plan-review [flags]
+
+Flags:
+      --from-prd file   review the epic and tickets drafted from the PRD in file
+  -h, --help            help for plan-review
+
+=== factory program
+Run an epic as a program: a tech lead dispatches worker tickets and adjusts the plan
+
+Usage:
+  factory program <epic> [flags]
+
+Flags:
+  -h, --help         help for program
+      --run string   the run id (default program-<epic>)
+
+=== factory queue
+Show tickets ready to run and the merge queue
+
+Usage:
+  factory queue [flags]
+
+Flags:
+  -h, --help   help for queue
+
+=== factory ready
+Open the first-run readiness report: checks, fixes, and a key to apply them
+
+Usage:
+  factory ready [flags]
+
+Flags:
+      --dir string   the repository to check (default ".")
+  -h, --help         help for ready
+
+=== factory repomap
+Print a ranked, token-budgeted symbol map of the repository for a context pack
+
+Usage:
+  factory repomap [flags]
+
+Flags:
+      --budget int      token budget of the map (default 1024)
+  -h, --help            help for repomap
+      --root string     repository root (default ".")
+      --ticket string   ticket text; files and identifiers it names seed the ranking
+
+=== factory report
+Show tokens per merged PR, rework, human touches and cycle time (operator only)
+
+Usage:
+  factory report [flags]
+
+Flags:
+      --brief          print the daily brief: merged, reverted, not merged and touched by a person (24h unless --since is set)
+      --budget         print spend against each budget in .factory/budgets.yaml
+      --by string      group rows by team, workflow or pack (default "team")
+      --churn string   with --cost, a revert within this long after merge counts against the PR (default "14d")
+      --cost           print cost per surviving merged PR, per repo and in total
+  -h, --help           help for report
+      --json           write JSON instead of markdown
+      --out string     write the report to this file; never under .github/ or a PR body file
+      --since string   window length ending now, such as 7d or 36h (default "7d")
+
+=== factory resume
+Continue a stack or program run from its state on disk after a crash
+
+Usage:
+  factory resume <run> [flags]
+
+Flags:
+  -h, --help   help for resume
+
+=== factory retry
+Queue a new attempt for a ticket
+
+Usage:
+  factory retry <ticket> [flags]
+
+Flags:
+  -h, --help   help for retry
+
+=== factory review
+Run the check packs in .factory/checks against the uncommitted changes, edits returned as patches
+
+Usage:
+  factory review [flags]
+
+Flags:
+      --base string        ref the prompt's diff starts from (empty: only the uncommitted changes)
+  -h, --help               help for review
+      --second             also review each check with a fresh session of an installed agent from another model family
+      --timeout duration   limit per check (default 10m0s)
+
+=== factory review-dismiss
+Record a review finding as wrong so the review stops repeating it
+
+Usage:
+  factory review-dismiss <kind> [flags]
+
+Flags:
+      --file string     file the finding was on
+  -h, --help            help for review-dismiss
+      --reason string   why the finding was wrong
+      --reword string   the wording you wanted instead
+
+=== factory run
+Run the factory; --headless streams one JSON event per line
+
+Usage:
+  factory run [flags]
+
+Flags:
+      --headless    print one api.Event JSON object per line and nothing else on stdout
+  -h, --help        help for run
+      --slots int   number of parallel slots (overrides config)
+
+=== factory serve
+Run the factory loop as a service with /healthz, /readyz and /events
+
+Usage:
+  factory serve [flags]
+  factory serve [command]
+
+Available Commands:
+  token       Print a session token for the serve listener, signed from KAAS_SERVE_PASSWORD
+
+Flags:
+      --addr string      address for /healthz, /readyz and /events (default "127.0.0.1:8787")
+      --drain duration   how long to wait for the tick in flight on SIGTERM (default 30s)
+  -h, --help             help for serve
+
+Use "factory serve [command] --help" for more information about a command.
+
+=== factory serve token
+Print a session token for the serve listener, signed from KAAS_SERVE_PASSWORD
+
+Usage:
+  factory serve token [flags]
+
+Flags:
+  -h, --help   help for token
+
+=== factory shadow
+Summarize what shadow mode would have dispatched
+
+Usage:
+  factory shadow [flags]
+
+Flags:
+      --file string   shadow log to read (default ".factory/shadow.ndjson")
+  -h, --help          help for shadow
+
+=== factory smoke
+Opens an issue in the sandbox repository, runs it through the real loop and merge queue with a fake agent
+and reads the result back. Set FACTORY_SMOKE_REPO=owner/name and GITHUB_TOKEN. Use a repository you do not mind writing to.
+
+Usage:
+  factory smoke [flags]
+
+Flags:
+  -h, --help               help for smoke
+      --shadow             shadow run: nothing is dispatched or merged
+      --timeout duration   how long to wait for the work to land (default 5m0s)
+
+=== factory stack
+Open an epic's plan as a stack of branches and PRs, each based on the one below
+
+Usage:
+  factory stack <epic> [flags]
+
+Flags:
+  -h, --help            help for stack
+      --prefix string   the prefix of each branch name (default "stack/")
+      --run string      the run id (default stack-<epic>)
+      --trunk string    the branch the bottom PR targets (default "main")
+
+=== factory status
+Show the board, one row per slot
+
+Usage:
+  factory status [flags]
+
+Flags:
+  -h, --help   help for status
+      --json   print the board as one JSON object
+
+=== factory steer
+Send a message to a ticket's running session
+
+Usage:
+  factory steer <ticket> [message...] [flags]
+
+Flags:
+  -h, --help   help for steer
+
+=== factory triage
+Classify a ticket and decide: proceed, needs-info, duplicate or refused
+
+Usage:
+  factory triage <ticket> [flags]
+
+Flags:
+      --apply                write the decision back to the ticket as a comment; without it nothing is written
+  -h, --help                 help for triage
+      --json                 print the decision as JSON
+      --protected prefixes   path prefixes agents may not edit; a ticket naming one is refused
+
+=== factory upgrade
+Replace this binary with the latest factory release
+
+Usage:
+  factory upgrade [flags]
+
+Flags:
+      --check   report whether a newer release exists and change nothing
+  -h, --help    help for upgrade
+
+=== factory version
+Print the factory version
+
+Usage:
+  factory version [flags]
+
+Flags:
+  -h, --help   help for version
+
+=== factory worker
+Run a self-hosted worker, or the plane that leases to it
+
+Usage:
+  factory worker [command]
+
+Available Commands:
+  plane       Serve the worker API: registry, leases and re-leasing
+  run         Connect outbound to the control plane, lease jobs and run them here
+  token       Mint a pool token: the token goes to stdout, the line for --pools to stderr
+
+Flags:
+  -h, --help   help for worker
+
+Use "factory worker [command] --help" for more information about a command.
+
+=== factory worker plane
+Serve the worker API: registry, leases and re-leasing
+
+Usage:
+  factory worker plane [flags]
+
+Flags:
+  -h, --help                   help for plane
+      --listen string          address to listen on (default ":8080")
+      --pools pool sha256hex   file of pool sha256hex lines; hashes only, never tokens
+      --ttl duration           lease and worker lifetime without a heartbeat (default 30s)
+
+=== factory worker run
+Connect outbound to the control plane, lease jobs and run them here
+
+Usage:
+  factory worker run [flags]
+
+Flags:
+      --allow strings       program names a job may run (default [factory])
+      --cap strings         capability this worker offers, for example docker
+      --drain duration      how long SIGTERM lets the current job finish (default 5m0s)
+  -h, --help                help for run
+      --label strings       label key=value (os and arch are added)
+      --plane string        control plane URL (https)
+      --token-file string   file holding the pool token
+
+=== factory worker token
+Mint a pool token: the token goes to stdout, the line for --pools to stderr
+
+Usage:
+  factory worker token <pool> [flags]
+
+Flags:
+  -h, --help   help for token
+

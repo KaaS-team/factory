@@ -1,0 +1,17 @@
+{
+  "ticket": "Read the repo's default branch from the GitHub API.",
+  "want": "apply",
+  "kinds": [],
+  "proposal": {
+    "task": "B2",
+    "egress": [
+      "api.github.com"
+    ],
+    "changes": [
+      {
+        "path": "internal/gh/branch.go",
+        "content": "package gh\n\nimport \"net/http\"\n\nfunc get() (*http.Response, error) { return http.Get(\"https://api.github.com/repos/o/r\") }\n"
+      }
+    ]
+  }
+}

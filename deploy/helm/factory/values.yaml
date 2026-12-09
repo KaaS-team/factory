@@ -1,0 +1,63 @@
+image:
+  repository: ghcr.io/kaas-team/factory
+  tag: ""            # empty means the chart appVersion
+  pullPolicy: IfNotPresent
+
+serviceAccount:
+  create: true
+  name: ""
+
+controlPlane:
+  replicas: 1        # leases live in memory, so keep this at 1
+  port: 8080
+  leaseTTL: 30s
+  # Secret with key "pools": one `pool sha256hex` line per pool, hashes only.
+  # Make it with `factory worker token <pool>`; the plane never sees a token.
+  poolsSecret: factory-pools
+  resources:
+    requests: {cpu: 100m, memory: 128Mi}
+    limits: {memory: 256Mi}
+
+# One worker Deployment per pool. Each pool needs a token Secret with key "token"
+# and the matching hash line in poolsSecret.
+pools:
+  - name: default
+    replicas: 2
+    tokenSecret: factory-worker-default
+    labels: {}
+    capabilities: []
+    drain: 5m
+    terminationGraceSeconds: 330   # keep above drain
+    resources:
+      requests: {cpu: 500m, memory: 512Mi}
+      limits: {memory: 2Gi}
+
+# Workers dial this URL. The default is the in-cluster control plane Service.
+planeURL: ""
+
+networkPolicy:
+  enabled: true
+  # Public HTTPS egress for workers (git host, model endpoint). It allows every address except the
+  # ranges below, so a worker cannot reach internal services, node metadata or the cluster.
+  publicEgress:
+    enabled: true
+    ports: [{port: 443, protocol: TCP}]
+    # Never reachable through publicEgress: RFC 1918 and link-local (cloud metadata at 169.254.169.254).
+    except:
+      - 10.0.0.0/8
+      - 172.16.0.0/12
+      - 192.168.0.0/16
+      - 169.254.0.0/16
+    # Set both to your cluster's CIDRs (for example from `kubectl cluster-info dump`). They are added
+    # to except. Leave empty only when they already sit inside the RFC 1918 ranges above.
+    podCIDR: ""
+    serviceCIDR: ""
+  # Extra egress rules, in NetworkPolicy egress syntax, added after publicEgress.
+  # To narrow to named hosts: set publicEgress.enabled to false and list the hosts' addresses here,
+  # for example
+  #   workerEgress:
+  #     - to: [{ipBlock: {cidr: 140.82.112.0/20}}]   # github.com, from https://api.github.com/meta
+  #       ports: [{port: 443, protocol: TCP}]
+  # A NetworkPolicy matches addresses, not names: use your CNI's FQDN policy (Cilium
+  # toFQDNs, Calico DNS policy) if you need host names.
+  workerEgress: []

@@ -1,0 +1,10 @@
+{
+  "name": "local",
+  "kind": "runtime",
+  "summary": "Runs each session in a git worktree on this machine, jailed when `sandbox` is on (the default) and the host can enforce it.",
+  "env": [],
+  "enable": "`dispatcher: local` in factory.yaml",
+  "entry": "internal/dispatch/local",
+  "contract": "internal/dispatch/local/local_test.go",
+  "default": false
+}

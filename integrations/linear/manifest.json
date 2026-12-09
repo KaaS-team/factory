@@ -1,0 +1,13 @@
+{
+  "name": "linear",
+  "kind": "tracker",
+  "summary": "Linear issues in one team.",
+  "env": [
+    "LINEAR_API_KEY",
+    "LINEAR_API_URL"
+  ],
+  "enable": "`tracker: linear` and `repo: <team key>` in factory.yaml; set `LINEAR_API_KEY`",
+  "entry": "internal/tracker/linear",
+  "contract": "internal/tracker/linear/linear_test.go",
+  "default": false
+}

@@ -1,0 +1,30 @@
+{
+  "count": 2,
+  "value": [
+    {
+      "id": 7,
+      "rev": 4,
+      "fields": {
+        "System.Id": 7,
+        "System.State": "New",
+        "System.Title": "Checkout fails on an empty cart",
+        "System.Description": "<div>Steps:</div><div>1. Empty the cart &amp; press checkout<br></div>",
+        "System.Tags": "bug; factory:ready",
+        "System.CreatedDate": "2026-11-02T09:15:00.123Z"
+      },
+      "url": "https://dev.azure.com/acme/_apis/wit/workItems/7"
+    },
+    {
+      "id": 9,
+      "rev": 2,
+      "fields": {
+        "System.Id": 9,
+        "System.State": "Active",
+        "System.Title": "Tagged with a longer tag",
+        "System.Tags": "factory:ready-later",
+        "System.CreatedDate": "2026-11-03T09:15:00Z"
+      },
+      "url": "https://dev.azure.com/acme/_apis/wit/workItems/9"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "name": "slack",
+  "kind": "intake",
+  "summary": "Turns a Slack mention into a ticket and replies in the thread.",
+  "env": [
+    "FACTORY_SLACK_SIGNING_SECRET",
+    "FACTORY_SLACK_BOT_TOKEN"
+  ],
+  "enable": "`factory intake serve` with `FACTORY_SLACK_SIGNING_SECRET` set; `FACTORY_SLACK_BOT_TOKEN` turns on replies",
+  "entry": "internal/intake",
+  "contract": "internal/intake/intake_test.go",
+  "default": false
+}

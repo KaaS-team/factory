@@ -1,0 +1,12 @@
+{
+  "name": "a2a",
+  "kind": "agent",
+  "summary": "Lets another agent start and steer a task over A2A (agent card plus JSON-RPC).",
+  "env": [
+    "FACTORY_A2A_TOKEN"
+  ],
+  "enable": "`factory a2a` with `FACTORY_A2A_TOKEN` set",
+  "entry": "internal/a2a",
+  "contract": "internal/a2a/a2a_test.go",
+  "default": false
+}

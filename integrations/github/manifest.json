@@ -1,0 +1,14 @@
+{
+  "name": "github",
+  "kind": "tracker",
+  "summary": "Issues and PRs on GitHub through the REST API; also the observer source and the merge queue.",
+  "env": [
+    "GITHUB_TOKEN",
+    "GITHUB_API_URL",
+    "GITHUB_APP_PRIVATE_KEY"
+  ],
+  "enable": "the default (`tracker: github`, `repo: owner/name`); set `GITHUB_TOKEN`, or the `github_app` keys for a GitHub App",
+  "entry": "internal/tracker/github",
+  "contract": "internal/tracker/github/tracker_test.go",
+  "default": true
+}

@@ -1,0 +1,72 @@
+version: 2
+project_name: factory
+
+builds:
+  - id: factory
+    main: ./cmd/factory
+    binary: factory
+    env:
+      - CGO_ENABLED=0
+    goos: [darwin, linux, windows]
+    goarch: [amd64, arm64]
+    ldflags:
+      - -s -w -X main.version={{.Version}} -X main.commit={{.Commit}} -X main.date={{.Date}}
+  # The enterprise build: the same command with the ee packages compiled in (ee/LICENSE).
+  - id: factory-ee
+    main: ./cmd/factory
+    binary: factory
+    flags: [-tags=ee]
+    env:
+      - CGO_ENABLED=0
+    goos: [darwin, linux, windows]
+    goarch: [amd64, arm64]
+    ldflags:
+      - -s -w -X main.version={{.Version}} -X main.commit={{.Commit}} -X main.date={{.Date}}
+
+archives:
+  - id: factory
+    ids: [factory]
+    formats: [tar.gz]
+    name_template: "factory_{{ .Os }}_{{ .Arch }}"
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+  # A separate archive name, so the brew formula and anything fetching factory_<os>_<arch> get the open build.
+  - id: factory-ee
+    ids: [factory-ee]
+    formats: [tar.gz]
+    name_template: "factory-ee_{{ .Os }}_{{ .Arch }}"
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    files: [ee/LICENSE]
+
+checksum:
+  name_template: checksums.txt
+  algorithm: sha256
+
+brews:
+  - name: factory
+    ids: [factory]
+    directory: Formula
+    homepage: https://github.com/KaaS-team/factory
+    description: Plans work into tickets and runs them on parallel coding-agent sessions
+    license: Apache-2.0
+    repository:
+      owner: KaaS-team
+      name: homebrew-tap
+      # A write deploy key on KaaS-team/homebrew-tap only; its private half is the factory repo secret.
+      git:
+        url: git@github.com:KaaS-team/homebrew-tap.git
+        private_key: '{{ envOrDefault "HOMEBREW_TAP_DEPLOY_KEY" "" }}'
+    # With no deploy key the binaries still ship and the formula waits; rerunning the release run
+    # after the secret is set pushes it (replace_existing_artifacts below makes the rerun safe).
+    skip_upload: '{{ if isEnvSet "HOMEBREW_TAP_DEPLOY_KEY" }}false{{ else }}true{{ end }}'
+    test: |
+      system "#{bin}/factory", "version"
+
+release:
+  github:
+    owner: KaaS-team
+    name: factory
+  replace_existing_artifacts: true

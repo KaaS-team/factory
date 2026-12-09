@@ -1,0 +1,44 @@
+# The gate. `just check` is what CI and the pre-push hook run; it must end with zero errors and zero warnings.
+# lint runs through gate.sh: the PATH golangci-lint only when it is exactly lint_version, otherwise `go run` at the pin.
+# gate.sh is the fallback for hosts without just; tools/gate checks its steps and the pin against this file and go.yml.
+
+lint_version := "v2.13.2"
+# golangci-lint v2.13.2 is built with Go 1.26 and cannot type-check a newer standard library.
+lint_go := "go1.26.7"
+
+default: check
+
+# Full gate: format, vet, lint, race tests (includes the provenance test), static build, ratchet.
+check: fmt vet lint test build ratchet cidrift affected
+
+# Inner loop: format, vet and tests without -race or lint.
+fast: fmt vet
+    go test ./...
+
+fmt:
+    ./gate.sh fmt
+
+vet:
+    go vet ./...
+
+lint:
+    ./gate.sh lint
+
+# Fails when non-test Go lines or deadcode entries exceed .ratchet.json; `go run ./tools/ratchet --update` lowers it.
+ratchet:
+    go run ./tools/ratchet
+
+test:
+    go test -race ./...
+    go vet -tags ee ./... && go test -race -tags ee ./...
+
+build:
+    CGO_ENABLED=0 go build -o dist/factory ./cmd/factory
+
+# Reports drift between the staged ci/ workflows and the live ones; fails only when it cannot compare (use -strict to fail on drift).
+cidrift:
+    go run ./tools/cidrift
+
+# Fails when a tracked file or gate step falls outside the impact map in .agents/repo.json.
+affected:
+    python3 scripts/kaas/check-affected.py --audit

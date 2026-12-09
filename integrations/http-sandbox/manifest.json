@@ -1,0 +1,14 @@
+{
+  "name": "http-sandbox",
+  "kind": "runtime",
+  "configKind": "remote",
+  "summary": "Any hosted sandbox behind the sandbox HTTP protocol, created per command and always destroyed.",
+  "env": [
+    "FACTORY_SANDBOX_URL",
+    "FACTORY_SANDBOX_TOKEN"
+  ],
+  "enable": "`sandbox_runtime: remote` in factory.yaml; set `FACTORY_SANDBOX_URL` and `FACTORY_SANDBOX_TOKEN`",
+  "entry": "pkg/sandbox/remote",
+  "contract": "pkg/sandbox/remote/client_test.go",
+  "default": false
+}

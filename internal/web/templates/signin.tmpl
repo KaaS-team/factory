@@ -1,0 +1,6 @@
+{{/* signin: the token sign-in form, and the single sign-on link when SSO is on. Data: page with signinData. */}}
+{{define "signin"}}<div class="fw-narrow ui-stack">
+<header class="ui-page-header"><div><h1>Sign in</h1><p>{{if .Data.SSO}}Sign in with your company account, or use{{else}}Use{{end}} the API token your admin gave you.</p></div></header>
+{{with .Data.SSO}}<section class="ui-card"><div class="ui-card-body">{{template "button" .}}</div></section>{{end}}
+<section class="ui-card"><div class="ui-card-body">{{template "form" .Data.Form}}</div></section>
+</div>{{end}}

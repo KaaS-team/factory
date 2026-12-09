@@ -1,0 +1,35 @@
+{
+  "data": [
+    {
+      "gid": "1208000000000042",
+      "resource_type": "task",
+      "name": "Checkout fails on an empty cart",
+      "notes": "Steps:\n1. Empty the cart\n2. Press checkout",
+      "created_at": "2026-11-02T09:15:00.000Z",
+      "completed": false,
+      "tags": [
+        {"gid": "1208000000000901", "resource_type": "tag", "name": "bug"},
+        {"gid": "1208000000000902", "resource_type": "tag", "name": "factory:ready"}
+      ]
+    },
+    {
+      "gid": "1208000000000043",
+      "resource_type": "task",
+      "name": "Add a dark theme",
+      "notes": "",
+      "created_at": "2026-11-04T12:00:00.000Z",
+      "completed": false,
+      "tags": [{"gid": "1208000000000902", "resource_type": "tag", "name": "factory:ready"}]
+    },
+    {
+      "gid": "1208000000000044",
+      "resource_type": "task",
+      "name": "Tidy the footer",
+      "notes": "",
+      "created_at": "2026-11-01T08:00:00.000Z",
+      "completed": false,
+      "tags": [{"gid": "1208000000000901", "resource_type": "tag", "name": "bug"}]
+    }
+  ],
+  "next_page": null
+}
