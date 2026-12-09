@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/KaaS-team/factory/ee/contract"
+	ib "github.com/KaaS-team/factory/internal/budget"
 	"github.com/KaaS-team/factory/internal/notify"
 )
 
@@ -102,4 +103,43 @@ func TestBudgetWithoutNotifierSendsNothing(t *testing.T) {
 	if len(b.st.Alerted) != 0 {
 		t.Fatalf("alerts marked with no notifier: %v", b.st.Alerted)
 	}
+}
+
+// The spend rows a running factory reads reach Notify through FromLegacy and Alert: nothing at
+// 79.99% of the day or month limit, one warning at 80% per period, kept across a reload, and again
+// in the next period.
+func TestLegacyAlertFiresAtEightyPercent(t *testing.T) {
+	now := time.Date(2026, 12, 3, 10, 0, 0, 0, time.UTC)
+	in := &inbox{}
+	cfg := Config{Path: filepath.Join(t.TempDir(), "alerts.json"), Notify: in, Now: func() time.Time { return now }}
+	bs := []ib.Budget{{Scope: "team:core", LimitUSD: 10, Period: ib.Day}, {Scope: "team:web", LimitUSD: 100, Period: ib.Month}}
+	var rows []ib.Row
+	step := func(name, team string, usd float64, want ...string) {
+		t.Helper()
+		if usd > 0 {
+			rows = append(rows, ib.Row{Team: team, At: now, CostUSD: usd})
+		}
+		b, err := FromLegacy(cfg, bs, rows) // rebuilt on every check, as the factory does
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := b.Alert(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if got := in.take(); !slices.Equal(got, want) {
+			t.Fatalf("%s: alerts %q, want %q", name, got, want)
+		}
+	}
+	const dayWarn = "warning: Budget team core reached 80% of its daily limit"
+	const monthWarn = "warning: Budget team web reached 80% of its monthly limit"
+	step("day under 80%", "core", 7.99)
+	step("month under 80%", "web", 79.99)
+	step("day at 80%", "core", 0.01, dayWarn)
+	step("month at 80%", "web", 0.01, monthWarn)
+	step("once per period", "", 0)
+	now = now.AddDate(0, 0, 1)
+	step("new day under 80%", "core", 7)
+	step("new day at 80%", "core", 1, dayWarn)
+	now = time.Date(2027, 1, 1, 9, 0, 0, 0, time.UTC)
+	step("new month at 80%", "web", 80, monthWarn)
 }
