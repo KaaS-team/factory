@@ -237,12 +237,23 @@ func newLandingQueue(q core.MergeQueue, latest func(context.Context, api.TicketI
 	return landingQueue{MergeQueue: q, latest: latest, landing: c, out: &lockedWriter{w: out}, watches: watches}, nil
 }
 
+// landable is a queue with a landing guard: Landable lists the entries that may land and takes the
+// rest out of the queue with an attention item.
+type landable interface {
+	Landable(ctx context.Context) ([]mergeq.Entry, error)
+}
+
 func (q landingQueue) Run(ctx context.Context) (mergeq.Report, error) {
-	entries, err := q.Queued(ctx)
+	mode, _ := merge.ParseMode(q.landing.Mode)
+	list := q.Queued
+	if g, ok := q.MergeQueue.(landable); ok && mode == merge.ModeConfident {
+		// Only confident mode lands, so only it asks the guard; off and trial hold nobody.
+		list = g.Landable
+	}
+	entries, err := list(ctx)
 	if err != nil {
 		return mergeq.Report{}, err
 	}
-	mode, _ := merge.ParseMode(q.landing.Mode)
 	items := make([]queue.Item, 0, len(entries))
 	for _, e := range entries {
 		var o api.Observation

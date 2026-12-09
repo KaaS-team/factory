@@ -134,7 +134,7 @@ func (q *CoreQueue) Queued(ctx context.Context) ([]Entry, error) {
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, Entry{ID: string(id), Head: m.Head, Approved: m.Approved})
+		out = append(out, Entry{ID: string(id), PR: m.PR, Head: m.Head, Approved: m.Approved})
 	}
 	return out, nil
 }
