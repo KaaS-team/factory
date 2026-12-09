@@ -56,6 +56,12 @@ func runCmd() *cobra.Command {
 				defer func() { stop(); <-loopDone }()
 			}
 			out, logs := cmd.OutOrStdout(), cmd.ErrOrStderr()
+			// Registered after the loop's defer, so it runs once the loop has stopped and the default
+			// interrupt handler is back: a second interrupt ends the process without the watch.
+			defer func() {
+				_, _ = fmt.Fprintln(logs, "factory run: waiting for any revert watch to finish (interrupt again to stop it)")
+				landingWatches.Wait()
+			}()
 			if !headless {
 				_, _ = fmt.Fprintln(logs, "factory run: streaming events (use --headless for NDJSON on stdout)")
 			}

@@ -26,7 +26,11 @@ own merge queue does not land from a run. The round prints to stderr. Each ticke
 and checks come from its newest observed attempt. A run has no confidence score, so `confident`
 lands only at `landing.threshold` 0, and no human approval, so autopilot `prod` waits. A run refuses
 `landing.max_lines` outside `off`, because it does not count changed lines. In `confident`, a
-rejected or ejected ticket goes to a human. The revert watch runs beside the loop.
+rejected or ejected ticket goes to a human, and a ticket with no observed branch or diff files is
+held, because its path and file limits cannot be checked. The round runs each time a ticket reaches
+the merge queue, over every ticket still queued, so in `off` and `trial` held tickets are decided
+again. The revert watch runs beside the loop, and `factory run` waits for it before it exits; a
+second interrupt stops it.
 
 The planner's pick step also orders tickets by folder: when two open tickets name an overlapping
 backticked folder in their bodies, the older one starts first and the newer waits until it is done.

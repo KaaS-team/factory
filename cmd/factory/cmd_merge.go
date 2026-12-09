@@ -225,7 +225,7 @@ type landingQueue struct {
 }
 
 // newLandingQueue wraps q, or refuses a landing config `factory run` cannot honour.
-func newLandingQueue(q core.MergeQueue, latest func(context.Context, api.TicketID) (api.Observation, error), c config.Landing, out io.Writer) (landingQueue, error) {
+func newLandingQueue(q core.MergeQueue, latest func(context.Context, api.TicketID) (api.Observation, error), c config.Landing, out io.Writer, watches *sync.WaitGroup) (landingQueue, error) {
 	p, err := checkLanding(c)
 	if err != nil {
 		return landingQueue{}, err
@@ -234,7 +234,7 @@ func newLandingQueue(q core.MergeQueue, latest func(context.Context, api.TicketI
 		// A run's observation has no changed-line count, so the limit could not be enforced.
 		return landingQueue{}, errors.New("landing.max_lines is not supported by factory run: a run does not count changed lines")
 	}
-	return landingQueue{MergeQueue: q, latest: latest, landing: c, out: &lockedWriter{w: out}, watches: &sync.WaitGroup{}}, nil
+	return landingQueue{MergeQueue: q, latest: latest, landing: c, out: &lockedWriter{w: out}, watches: watches}, nil
 }
 
 func (q landingQueue) Run(ctx context.Context) (mergeq.Report, error) {
@@ -256,6 +256,11 @@ func (q landingQueue) Run(ctx context.Context) (mergeq.Report, error) {
 			if err != nil {
 				return mergeq.Report{}, fmt.Errorf("merge step %s: %w", e.ID, err)
 			}
+			if o.Branch == "" || len(o.DiffFiles) == 0 {
+				// Without the diff the path and file limits cannot be checked, so the ticket waits.
+				_, _ = fmt.Fprintf(q.out, "hold\t%s\tno observed branch and diff files\n", e.ID)
+				continue
+			}
 		}
 		items = append(items, runItem(e, o))
 	}
@@ -265,10 +270,13 @@ func (q landingQueue) Run(ctx context.Context) (mergeq.Report, error) {
 		rep.Ejected = ejections(items, r)
 	}
 	if err == nil && len(r.Landed) > 0 {
+		// The watch outlives the tick and the loop: it ends when landing.watch_window closes, and
+		// `factory run` waits for it before exiting.
+		wctx := context.WithoutCancel(ctx)
 		q.watches.Add(1)
 		go func() {
 			defer q.watches.Done()
-			if err := watchLanded(ctx, q.out, q.landing, items, r); err != nil {
+			if err := watchLanded(wctx, q.out, q.landing, items, r); err != nil {
 				_, _ = fmt.Fprintf(q.out, "watch\terror\t%v\n", err)
 			}
 		}()
@@ -313,6 +321,9 @@ func ejections(items []queue.Item, r queue.Round) []mergeq.Ejection {
 	}
 	return out
 }
+
+// landingWatches counts the revert watches `factory run` started; the command waits for them.
+var landingWatches sync.WaitGroup
 
 // lockedWriter lets a revert watch print beside the next round.
 type lockedWriter struct {
