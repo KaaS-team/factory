@@ -212,6 +212,8 @@ func TestRun_MergeStepRunsFactoryMergeInEveryMode(t *testing.T) {
 		}, phase: api.PhaseDone, tested: true, out: []string{"trial\ta\t", "tested\ta\n", "would-land\ta\n"}},
 		{name: "confident", landing: confident, phase: api.PhaseMerged, tested: true, landed: true,
 			out: []string{"land\ta\t\n", "landed\ta\tsha-factory/a-a1\n", "watch\treverted\tred\trev-sha-factory/a-a1\n"}},
+		{name: "confident-no-diff", landing: confident, files: []string{}, phase: api.PhaseDone,
+			out: []string{"hold\ta\tno observed branch and diff files\n"}},
 		{name: "confident-denied", landing: confident, files: []string{"infra/prod.tf"}, phase: api.PhaseNeedsHuman,
 			out: []string{"reject\ta\tinfra/prod.tf is under the denied path infra/**\n"}},
 	} {
@@ -224,7 +226,7 @@ func TestRun_MergeStepRunsFactoryMergeInEveryMode(t *testing.T) {
 			obs := porttest.NewObserver()
 			inner := &trackerQueue{}
 			var out bytes.Buffer
-			q, err := newLandingQueue(inner, obs.Latest, l, &out)
+			q, err := newLandingQueue(inner, obs.Latest, l, &out, &sync.WaitGroup{})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -285,11 +287,11 @@ func TestRun_LandingConfigRefusedAtStart(t *testing.T) {
 		{config.Landing{Mode: "trial"}, "needs landing.test_cmd"},
 		{config.Landing{Mode: "confident", TestCmd: "true", LandCmd: "echo s", MaxLines: 10}, "landing.max_lines is not supported"},
 	} {
-		if _, err := newLandingQueue(&trackerQueue{}, latest, c.l, io.Discard); err == nil || !strings.Contains(err.Error(), c.want) {
+		if _, err := newLandingQueue(&trackerQueue{}, latest, c.l, io.Discard, &sync.WaitGroup{}); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%+v: err = %v, want %q", c.l, err, c.want)
 		}
 	}
-	if _, err := newLandingQueue(&trackerQueue{}, latest, config.Landing{Mode: "off", MaxLines: 10}, io.Discard); err != nil {
+	if _, err := newLandingQueue(&trackerQueue{}, latest, config.Landing{Mode: "off", MaxLines: 10}, io.Discard, &sync.WaitGroup{}); err != nil {
 		t.Errorf("mode off with a line limit: %v", err)
 	}
 }

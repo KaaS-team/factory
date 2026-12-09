@@ -518,7 +518,7 @@ func buildDeps(c config.Config) (core.Deps, error) {
 		obs, queue = observe.New(azure.NewSource(tr, c.Base)), azure.NewQueue(tr)
 	}
 	// The run's merge step is a `factory merge` round under landing.mode and the revert watch.
-	if queue, err = newLandingQueue(queue, latestObservation(obs, st), c.Landing, os.Stderr); err != nil {
+	if queue, err = newLandingQueue(queue, latestObservation(obs, st), c.Landing, os.Stderr, &landingWatches); err != nil {
 		return core.Deps{}, err
 	}
 	if c.Shadow {
