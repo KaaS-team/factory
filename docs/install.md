@@ -51,10 +51,8 @@ Windows, and `factory upgrade` does not replace a Windows binary.
 
 ## Container image and Helm chart
 
-No release has published a container image or a Helm chart yet, and the next one will not either:
-the image and chart jobs are staged in `ci/release.yml` and run only once that file replaces
-`.github/workflows/release.yml`. From then on each release pushes `ghcr.io/kaas-team/factory:<version>`
-and publishes the chart in `deploy/helm/factory`:
+No release has published a container image or a Helm chart yet. From the next tag, each release pushes
+`ghcr.io/kaas-team/factory:<version>` and publishes the chart in `deploy/helm/factory`:
 
 ```sh
 helm repo add factory https://kaas-team.github.io/factory
