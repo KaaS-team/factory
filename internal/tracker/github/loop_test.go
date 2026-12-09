@@ -48,13 +48,19 @@ type hubComment struct {
 	At    time.Time
 }
 
-func newHub(t *testing.T) (*hub, *gh.Tracker) {
+func newHub(t *testing.T) (*hub, *gh.Tracker) { return newHubWith(t, nil) }
+
+// newHubWith is newHub with extra routes added to its mux.
+func newHubWith(t *testing.T, extra func(*http.ServeMux)) (*hub, *gh.Tracker) {
 	t.Helper()
 	h := &hub{labels: map[int][]string{}, titles: map[int]string{}, perms: map[string]string{"bot": "admin"}, nextID: 100}
 	mux := http.NewServeMux()
 	h.issueRoutes(mux)
 	h.commentRoutes(mux)
 	h.repoRoutes(mux)
+	if extra != nil {
+		extra(mux)
+	}
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 	tr, err := gh.New(gh.Config{Owner: "o", Repo: "r", BaseURL: srv.URL + "/", HTTPClient: srv.Client(), Now: func() time.Time { return loopT0 }})
