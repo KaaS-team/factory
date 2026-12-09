@@ -45,6 +45,9 @@ func runCmd() *cobra.Command {
 			}
 			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt)
 			defer stop()
+			if nt != nil {
+				nt.watchBudgets(ctx, l.Config.PollInterval)
+			}
 			ev, err := c.Events(ctx)
 			if err != nil {
 				return err

@@ -175,11 +175,45 @@ func (n *notifier) event(ctx context.Context, e api.Event) {
 	n.report(n.alerter.Event(ctx, e))
 }
 
-// tick alerts on budget fractions the board shows and asks for every open merge approval once.
+// budgetAlerts is set by the ee build: it sends out the day and month budget alerts the repo's
+// spend has newly reached. Nil in the open build.
+var budgetAlerts func(ctx context.Context, out notify.Notifier) error
+
+// budgets sends the ee budget alerts through the configured channels.
+func (n *notifier) budgets(ctx context.Context) {
+	if budgetAlerts != nil {
+		n.report(budgetAlerts(ctx, n.out))
+	}
+}
+
+// watchBudgets runs budgets now and then every interval until ctx ends: factory run has no tick of
+// its own.
+func (n *notifier) watchBudgets(ctx context.Context, interval time.Duration) {
+	if interval <= 0 {
+		interval = 15 * time.Second
+	}
+	n.budgets(ctx)
+	go func() {
+		t := time.NewTicker(interval)
+		defer t.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+				n.budgets(ctx)
+			}
+		}
+	}()
+}
+
+// tick alerts on budget fractions the board shows and the ee budgets, and asks for every open merge
+// approval once.
 func (n *notifier) tick(ctx context.Context, c api.Control) {
 	if b, err := c.Board(ctx); err == nil {
 		n.report(n.alerter.Board(ctx, b))
 	}
+	n.budgets(ctx)
 	if n.approve {
 		n.report(n.askApprovals(ctx))
 	}

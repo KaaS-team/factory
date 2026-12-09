@@ -17,6 +17,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -223,8 +224,26 @@ func (b *Budget) Commit(ctx context.Context, id string, actual contract.Micros) 
 		c := counter{Spent: b.spent(k) + actual, Since: b.window(k)}
 		b.st.Spent[keyName(k)] = c
 	}
-	alerts := b.crossed(r.Keys)
-	err = b.save()
+	return b.alert(ctx, r.Keys)
+}
+
+// Alert sends every alert a limit's spend has newly reached in its current window, once per
+// window: what was sent is saved to Path. It is how spend recorded outside Commit (FromLegacy's
+// rows) reaches Notify.
+func (b *Budget) Alert(ctx context.Context) error {
+	b.mu.Lock()
+	keys := make([]contract.BudgetKey, 0, len(b.limits))
+	for k := range b.limits {
+		keys = append(keys, k)
+	}
+	slices.SortFunc(keys, func(x, y contract.BudgetKey) int { return strings.Compare(keyName(x), keyName(y)) })
+	return b.alert(ctx, keys)
+}
+
+// alert marks and saves the alerts keys crossed, unlocks mu, then sends them.
+func (b *Budget) alert(ctx context.Context, keys []contract.BudgetKey) error {
+	alerts := b.crossed(keys)
+	err := b.save()
 	b.mu.Unlock()
 	if err != nil || b.cfg.Notify == nil {
 		return err

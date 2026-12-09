@@ -218,7 +218,7 @@ func TestFromLegacyCountsSpendInWindow(t *testing.T) {
 	now := time.Date(2026, 11, 26, 10, 0, 0, 0, time.UTC)
 	bs := []ib.Budget{{Scope: "team:acme", LimitUSD: 1, Period: ib.Day}, {Scope: "client:acme/app", LimitUSD: 1, Period: ib.Day}}
 	rows := []ib.Row{{Team: "acme", At: now.Add(-time.Hour), CostUSD: 0.4}, {Team: "acme", At: now.Add(-48 * time.Hour), CostUSD: 9}}
-	b, err := FromLegacy(bs, rows, now)
+	b, err := FromLegacy(Config{Now: func() time.Time { return now }}, bs, rows)
 	if err != nil {
 		t.Fatal(err)
 	}
