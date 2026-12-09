@@ -8,6 +8,10 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -177,4 +181,36 @@ func wrongToken(t *testing.T) *remote.Client {
 		t.Fatal(err)
 	}
 	return c
+}
+
+// TestDockerCreateMountsWorkdir runs Create against a stand-in docker binary that records its
+// arguments, so the gate checks the worktree bind mount without a docker daemon.
+func TestDockerCreateMountsWorkdir(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the stand-in docker is a shell script")
+	}
+	tmp := t.TempDir()
+	bin, argsFile := filepath.Join(tmp, "docker"), filepath.Join(tmp, "args")
+	script := "#!/bin/sh\nprintf '%s\\n' \"$@\" > " + argsFile + "\necho box1\n"
+	if err := os.WriteFile(bin, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	d := remote.Docker{Bin: bin}
+	dir := filepath.Join(tmp, "work,tree")
+	id, err := d.Create(t.Context(), remote.CreateSpec{Image: "img", Workdir: dir})
+	if err != nil || id != "box1" {
+		t.Fatalf("create: %q, %v", id, err)
+	}
+	raw, err := os.ReadFile(argsFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	args := strings.Split(strings.TrimSuffix(string(raw), "\n"), "\n")
+	mount := `type=bind,"source=` + dir + `","target=` + dir + `"`
+	if i := slices.Index(args, "--mount"); i < 0 || i+1 >= len(args) || args[i+1] != mount {
+		t.Fatalf("docker args %q lack --mount %s", args, mount)
+	}
+	if _, err := d.Create(t.Context(), remote.CreateSpec{Image: "img", Workdir: "rel/dir"}); err == nil {
+		t.Fatal("a relative workdir was accepted")
+	}
 }
