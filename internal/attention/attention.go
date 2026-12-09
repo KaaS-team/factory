@@ -81,20 +81,33 @@ type Store struct {
 // Open loads the store at path; a missing file is an empty store.
 func Open(path string) (*Store, error) {
 	s := &Store{path: path, now: time.Now}
-	if path == "" {
-		return s, nil
-	}
-	b, err := os.ReadFile(path)
-	if errors.Is(err, os.ErrNotExist) {
-		return s, nil
-	}
-	if err != nil {
-		return nil, fmt.Errorf("attention: %w", err)
-	}
-	if err := json.Unmarshal(b, &s.items); err != nil {
-		return nil, fmt.Errorf("attention: read %s: %w", path, err)
+	if err := s.Reload(); err != nil {
+		return nil, err
 	}
 	return s, nil
+}
+
+// Reload rereads the file, so an item another process raised or resolved is seen. An in-memory
+// store, or a file not written yet, keeps what it holds.
+func (s *Store) Reload() error {
+	if s.path == "" {
+		return nil
+	}
+	b, err := os.ReadFile(s.path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("attention: %w", err)
+	}
+	var items []Item
+	if err := json.Unmarshal(b, &items); err != nil {
+		return fmt.Errorf("attention: read %s: %w", s.path, err)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.items = items
+	return nil
 }
 
 // Raise adds an item. An open item with the same kind and ticket is returned unchanged, so a

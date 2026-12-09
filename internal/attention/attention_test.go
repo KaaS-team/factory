@@ -74,3 +74,23 @@ func TestDigest(t *testing.T) {
 		t.Fatal("empty text")
 	}
 }
+
+// An approval written by another process is seen after Reload, so a long-running queue lands it.
+func TestReloadSeesAnotherProcessApproval(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "attention.json")
+	queue, _ := Open(file)
+	it, err := queue.Raise(MergeApproval, "T1", "high risk")
+	if err != nil {
+		t.Fatal(err)
+	}
+	inbox, _ := Open(file)
+	if err := inbox.Resolve(it.ID, Approve, "web:alice"); err != nil {
+		t.Fatal(err)
+	}
+	if queue.Approved(MergeApproval, "T1") {
+		t.Fatal("approved before reload: the test does not separate the two stores")
+	}
+	if err := queue.Reload(); err != nil || !queue.Approved(MergeApproval, "T1") {
+		t.Fatalf("after reload: approved %v, err %v", queue.Approved(MergeApproval, "T1"), err)
+	}
+}
