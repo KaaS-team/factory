@@ -86,8 +86,9 @@ func (a *Alerter) send(ctx context.Context, ms []Message) error {
 	return errors.Join(errs...)
 }
 
-// Event reads one core event: a stall alerts until the next push, and FailureLimit retries or
-// give-ups of one ticket alert until it merges.
+// Event reads one core event: a stall alerts until the next push, FailureLimit retries or give-ups
+// of one ticket alert until it merges, and a push whose files match Rules.Sensitive alerts once per
+// ticket and file.
 func (a *Alerter) Event(ctx context.Context, e api.Event) error {
 	r := a.rules()
 	a.lock()
@@ -100,6 +101,7 @@ func (a *Alerter) Event(ctx context.Context, e api.Event) error {
 		}
 	case eventPushed:
 		delete(a.sent, "stalled/"+string(e.Ticket))
+		out = a.sensitive(r, e.Ticket, files(e.Data["files"]))
 	case eventRetried, eventNeedsHuman:
 		if manual, _ := e.Data["manual"].(bool); manual {
 			break
@@ -157,15 +159,39 @@ func spent(u api.Usage, b api.Budget) float64 {
 func (a *Alerter) Observation(ctx context.Context, o api.Observation) error {
 	r := a.rules()
 	a.lock()
-	var out []Message
-	for _, f := range o.DiffFiles {
-		if Sensitive(r.Sensitive, f) && a.once("sensitive/"+string(o.Ticket)+"/"+f) {
-			out = append(out, Message{Kind: KindSensitive, Severity: Warning, Ticket: o.Ticket,
-				Title: fmt.Sprintf("Ticket %s changed a sensitive file", o.Ticket), Text: f})
-		}
-	}
+	out := a.sensitive(r, o.Ticket, o.DiffFiles)
 	a.mu.Unlock()
 	return a.send(ctx, out)
+}
+
+// sensitive is one message per file of ticket that matches r.Sensitive and was not sent before.
+// The caller holds mu.
+func (a *Alerter) sensitive(r Rules, ticket api.TicketID, changed []string) []Message {
+	var out []Message
+	for _, f := range changed {
+		if Sensitive(r.Sensitive, f) && a.once("sensitive/"+string(ticket)+"/"+f) {
+			out = append(out, Message{Kind: KindSensitive, Severity: Warning, Ticket: ticket,
+				Title: fmt.Sprintf("Ticket %s changed a sensitive file", ticket), Text: f})
+		}
+	}
+	return out
+}
+
+// files reads an event's files: []string from the core in process, []any once decoded from JSON.
+func files(v any) []string {
+	switch fs := v.(type) {
+	case []string:
+		return fs
+	case []any:
+		out := make([]string, 0, len(fs))
+		for _, f := range fs {
+			if s, ok := f.(string); ok {
+				out = append(out, s)
+			}
+		}
+		return out
+	}
+	return nil
 }
 
 // Sensitive reports whether file matches one of patterns (see Rules.Sensitive).

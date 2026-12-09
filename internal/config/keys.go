@@ -115,6 +115,7 @@ var specs = []spec{
 	{key: "notify.email_smtp", kind: kString, def: ""},
 	{key: "notify.email_from", kind: kString, def: ""},
 	{key: "notify.email_to", kind: kList, def: []string{}},
+	{key: "notify.sensitive", kind: kList, def: []string{}},
 	{key: "landing.mode", kind: kString, def: "off"},
 	{key: "landing.autopilot", kind: kString, def: "prod"},
 	{key: "landing.threshold", kind: kFloat, def: 0.9},
