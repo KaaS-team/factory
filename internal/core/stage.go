@@ -158,6 +158,7 @@ func (c *Core) advance(ctx context.Context, id api.TicketID) (bool, error) {
 		outcome, attempts = st.fin.Outcome, st.fin.Attempts
 	} else {
 		c.saveWrite(ctx, id, st, finished{outcome, attempts})
+		c.recordVerify(ctx, id, n, st.pr, outcome)
 	}
 	st.record(n)
 	next, err := st.g.Next(st.node, outcome)
@@ -191,6 +192,14 @@ func (c *Core) advance(ctx context.Context, id api.TicketID) (bool, error) {
 	}
 	c.savePosition(ctx, id, st)
 	return true, nil
+}
+
+// recordVerify posts the verify marker for a verify node that just finished, once: a restart reads
+// the recorded result instead of finishing the node again.
+func (c *Core) recordVerify(ctx context.Context, id api.TicketID, n graph.Node, pr int, outcome graph.Outcome) {
+	if r, ok := c.d.Tracker.(observe.VerifyRecorder); ok && n.Verify {
+		c.report(r.RecordVerify(ctx, id, pr, string(outcome)))
+	}
 }
 
 // resume answers a ticket waiting at a human node: approve takes the pass edge, revise the revise edge

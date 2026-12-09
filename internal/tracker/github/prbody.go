@@ -30,9 +30,11 @@ type PRParts struct {
 	Drift string
 }
 
-// Gate is one gate the verify stage ran on the tree, with the output it printed.
+// Gate is one gate the verify stage ran on the tree: its name, its result (pass, fail, skipped or
+// pending) and the output it printed.
 type Gate struct {
 	Name   string `json:"name"`
+	Result string `json:"result,omitempty"`
 	Output string `json:"output"`
 }
 
