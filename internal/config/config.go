@@ -119,6 +119,7 @@ type Config struct {
 	Sandbox                bool              `key:"sandbox"`
 	SandboxRuntime         string            `key:"sandbox_runtime"`
 	RouteBySize            bool              `key:"route_by_size"`
+	SpecApproval           bool              `key:"spec_approval"`
 	Trust                  Trust             `key:"trust"`
 	GitHubApp              GitHubApp         `key:"github_app"`
 	Learn                  Learn             `key:"learn"`
