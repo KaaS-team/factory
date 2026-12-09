@@ -48,7 +48,7 @@ The loader accepts these keys on a step; any other key is a load error.
 | `budget` | a whole number of tokens above zero; only on an agent step |
 | `skills` | a list of skill names; only on an agent step |
 | `prompt` | the step's prompt text |
-| `verify`, `fresh_session` | mark a step as a verify, or run it in a fresh session (a verify step always is) |
+| `verify`, `fresh_session` | mark a step as a verify, or run it in a fresh session (a verify step always is). A finished verify step posts a `verify` marker: its result and each check run and commit status on the PR head (name and result); no PR means it lists no gates |
 | `mcp`, `needs`, `approval`, `gates`, `after`, `credentials` | parsed and stored on the step |
 
 An edge in a `next:` list takes `to`, `if`, `park`, `approve`, `revise` and `after`.

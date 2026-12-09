@@ -44,6 +44,12 @@ type Recorder interface {
 	RecordStatus(ctx context.Context, id api.TicketID, p api.Phase) error
 }
 
+// VerifyRecorder is the optional Tracker write that posts the verify marker when a verify node
+// finishes: its outcome and each gate that ran on pull request pr (0 when there is none).
+type VerifyRecorder interface {
+	RecordVerify(ctx context.Context, id api.TicketID, pr int, outcome string) error
+}
+
 // Parker is the optional Tracker read of tickets parked for a human, so a restart still scans
 // their threads for commands.
 type Parker interface {
