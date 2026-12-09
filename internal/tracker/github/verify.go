@@ -47,7 +47,7 @@ func verifyText(outcome string, pr int, gates []Gate) string {
 	}
 	names := make([]string, len(gates))
 	for i, g := range gates {
-		names[i] = "`" + g.Name + "` " + g.Result
+		names[i] = "`" + gateLabel(g.Name) + "` " + g.Result
 	}
 	return fmt.Sprintf("Verify %s. Gates on PR #%d: %s.", outcome, pr, strings.Join(names, ", "))
 }
@@ -125,4 +125,20 @@ func detail(state, text string) string {
 		return state + ": " + text
 	}
 	return state
+}
+
+// gateLabel makes a check name safe inside the comment line: it drops backticks, angle brackets
+// and control characters, breaks up comment delimiters, and caps the length.
+func gateLabel(name string) string {
+	name = strings.Map(func(r rune) rune {
+		if r == '`' || r == '<' || r == '>' || r < 0x20 || r == 0x7f {
+			return -1
+		}
+		return r
+	}, name)
+	name = strings.ReplaceAll(name, "--", "-")
+	if r := []rune(name); len(r) > 80 {
+		name = string(r[:80])
+	}
+	return name
 }

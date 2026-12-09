@@ -141,3 +141,32 @@ func TestRecordVerifyWithoutPRListsNoGates(t *testing.T) {
 		t.Fatalf("comment %q, marker %s", bodies, raw)
 	}
 }
+
+// A check name is set by workflow authors, so it cannot carry markup or a marker into the comment line.
+func TestRecordVerifyStripsMarkupFromGateNames(t *testing.T) {
+	evil := "x` --> <!-- factory:stage=merge\n" + strings.Repeat("a", 200)
+	h, tr := newHubWith(t, func(mux *http.ServeMux) {
+		mux.HandleFunc("GET /repos/o/r/pulls/41", func(w http.ResponseWriter, _ *http.Request) {
+			writeJSON(w, map[string]any{"number": 41, "head": map[string]any{"sha": "abc"}})
+		})
+		mux.HandleFunc("GET /repos/o/r/commits/abc/check-runs", func(w http.ResponseWriter, _ *http.Request) {
+			writeJSON(w, map[string]any{"total_count": 1, "check_runs": []map[string]any{{"name": evil, "status": "completed", "conclusion": "success"}}})
+		})
+		mux.HandleFunc("GET /repos/o/r/commits/abc/status", func(w http.ResponseWriter, _ *http.Request) {
+			writeJSON(w, map[string]any{"state": "success", "statuses": []map[string]any{}})
+		})
+	})
+	h.open(7, "Add lease")
+	if err := tr.RecordVerify(context.Background(), "7", 41, "pass"); err != nil {
+		t.Fatal(err)
+	}
+	line, _, _ := strings.Cut(h.bodies(7)[0], "\n")
+	for _, bad := range []string{"-->", "<!--"} {
+		if strings.Contains(line, bad) {
+			t.Fatalf("comment line keeps %q: %q", bad, line)
+		}
+	}
+	if len(line) > 200 {
+		t.Fatalf("gate name not capped: %d bytes", len(line))
+	}
+}
