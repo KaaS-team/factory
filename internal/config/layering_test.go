@@ -52,6 +52,7 @@ var layerRows = []layerRow{
 	{key: "sandbox", hi: "false", lo: "true"},
 	{key: "sandbox_runtime", hi: "remote", lo: "local"},
 	{key: "route_by_size", hi: "true", lo: "false"},
+	{key: "spec_approval", hi: "false", lo: "true"},
 	{key: "github_app.id", hi: "7", lo: "3"},
 	{key: "github_app.installation_id", hi: "70", lo: "30"},
 	{key: "github_app.key_file", hi: "/k/hi.pem", lo: "/k/lo.pem"},

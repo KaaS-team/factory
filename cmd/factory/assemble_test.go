@@ -443,3 +443,19 @@ func TestDispatchRoutesBySize(t *testing.T) {
 		}
 	}
 }
+
+// TestSpecApprovalIsWired (#767): with spec_approval on, the loop's dispatcher reads the ticket's
+// approval before it starts anything; a ticket it cannot read is refused by the spec approval gate.
+func TestSpecApprovalIsWired(t *testing.T) {
+	t.Setenv("LINEAR_API_KEY", "t")
+	t.Setenv("LINEAR_API_URL", "http://127.0.0.1:1") // nothing listens: the ticket read fails fast
+	t.Chdir(t.TempDir())
+	d, err := buildDeps(config.Config{Tracker: "linear", Repo: "ENG", Dispatcher: "local", Slots: 1, SpecApproval: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = d.Dispatcher.Dispatch(context.Background(), api.Brief{Ticket: "ENG-1", Attempt: 1})
+	if err == nil || !strings.Contains(err.Error(), "spec approval: read ticket ENG-1") {
+		t.Fatalf("dispatch with spec_approval on = %v, want the spec approval gate's refusal", err)
+	}
+}

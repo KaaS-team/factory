@@ -26,6 +26,7 @@ import (
 	"github.com/KaaS-team/factory/internal/dispatch/untrusted"
 	"github.com/KaaS-team/factory/internal/events"
 	"github.com/KaaS-team/factory/internal/githubauth"
+	"github.com/KaaS-team/factory/internal/intake"
 	"github.com/KaaS-team/factory/internal/mergeq"
 	"github.com/KaaS-team/factory/internal/mergeq/wire"
 	"github.com/KaaS-team/factory/internal/meter"
@@ -499,6 +500,7 @@ func buildDeps(c config.Config) (core.Deps, error) {
 		return core.Deps{}, err
 	}
 	disp = shadow.Wrap(disp, c, shadow.NewFileWriter(shadow.DefaultPath))
+	disp = intake.RequireSpecApproval(disp, trk, c.SpecApproval)
 	st, err := openStore()
 	if err != nil {
 		return core.Deps{}, err

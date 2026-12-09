@@ -41,6 +41,7 @@ Keys under `models.` are open: any tier name takes a string.
 | `sandbox` | bool | `true` | when the org sets true, lower layers cannot set false |
 | `sandbox_runtime` | string | `""` | any layer may set it |
 | `route_by_size` | bool | `false` | any layer may set it |
+| `spec_approval` | bool | `false` | when the org sets true, lower layers cannot set false |
 | `trust.min_role` | role | `"write"` | the org value is a floor; lower layers may only pick a role at or above it |
 | `trust.allow` | list | `[]` | any layer may set it |
 | `learn.sink_command` | string | `""` | org, team, env or flags only; a repo factory.yaml that sets it fails to load |
