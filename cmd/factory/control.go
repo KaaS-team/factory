@@ -517,6 +517,10 @@ func buildDeps(c config.Config) (core.Deps, error) {
 		// Pull requests in the project's repository (AZURE_DEVOPS_REPO, default the project name).
 		obs, queue = observe.New(azure.NewSource(tr, c.Base)), azure.NewQueue(tr)
 	}
+	// The run's merge step is a `factory merge` round under landing.mode and the revert watch.
+	if queue, err = newLandingQueue(queue, latestObservation(obs, st), c.Landing, os.Stderr); err != nil {
+		return core.Deps{}, err
+	}
 	if c.Shadow {
 		// Shadow mode writes nothing to the repo: the queue lists entries but never merges.
 		queue = shadowQueue{queue}
@@ -535,6 +539,17 @@ func buildDeps(c config.Config) (core.Deps, error) {
 		Meter: meter.New(meter.Budgets{Node: b(c.Budgets.Node), Ticket: b(c.Budgets.Ticket), TeamDay: b(c.Budgets.TeamDay)}, time.Now),
 		Queue: queue, Clock: core.RealClock{}, Log: steps, Output: relay, Diffs: diffs,
 	}, nil
+}
+
+// latestObservation observes a ticket's newest recorded attempt.
+func latestObservation(obs api.Observer, st *store.Store) func(context.Context, api.TicketID) (api.Observation, error) {
+	return func(ctx context.Context, id api.TicketID) (api.Observation, error) {
+		s, err := st.LatestSession(ctx, id)
+		if err != nil {
+			return api.Observation{}, err
+		}
+		return obs.Observe(ctx, id, s.Attempt)
+	}
 }
 
 // outputSource is the optional dispatcher hook for a session's raw output; the local dispatcher has it.

@@ -144,7 +144,7 @@ func TestAzureDepsPullRequests(t *testing.T) {
 	f.heads[13] = "ccc333"
 	f.mu.Unlock()
 
-	rep, err := deps.Queue.Run(ctx)
+	rep, err := deps.Queue.(landingQueue).MergeQueue.Run(ctx) // the tracker queue under the landing step
 	if err != nil {
 		t.Fatal(err)
 	}

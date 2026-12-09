@@ -18,5 +18,15 @@ main with `landing.revert_cmd`. It runs only when `landing.revert_watch` is true
 The hook keys are org, team, env or flag settings only. Every flag matches a key in
 [config.md](config.md).
 
+## In `factory run`
+
+A run's merge step is the same round over the tickets in the merge queue, so a run lands nothing in
+`off`, lands nothing in `trial`, and lands through `landing.land_cmd` in `confident`; the tracker's
+own merge queue does not land from a run. The round prints to stderr. Each ticket's branch, diff files
+and checks come from its newest observed attempt. A run has no confidence score, so `confident`
+lands only at `landing.threshold` 0, and no human approval, so autopilot `prod` waits. A run refuses
+`landing.max_lines` outside `off`, because it does not count changed lines. In `confident`, a
+rejected or ejected ticket goes to a human. The revert watch runs beside the loop.
+
 The planner's pick step also orders tickets by folder: when two open tickets name an overlapping
 backticked folder in their bodies, the older one starts first and the newer waits until it is done.
