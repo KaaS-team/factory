@@ -321,7 +321,8 @@ func (g gitHubConn) untrusted() (func(context.Context, api.Brief) []string, erro
 }
 
 // gitHubParts builds the GitHub observer source and merge queue for the repository in the working
-// directory. Other trackers keep the not-configured stand-ins.
+// directory. The queue runs every PR through the landing guard, which raises merge_approval and
+// missing_proof items in the inbox's attention store. Other trackers keep the not-configured stand-ins.
 func gitHubParts(c config.Config, tr *github.Tracker) (api.Observer, core.MergeQueue, error) {
 	g, err := newGitHubConn(c)
 	if err != nil {
@@ -335,7 +336,11 @@ func gitHubParts(c config.Config, tr *github.Tracker) (api.Observer, core.MergeQ
 	if err != nil {
 		return nil, nil, err
 	}
-	q, err := wire.New(tr, dir, mergeq.Config{}, client, g.owner, g.repo)
+	guard, err := mergeGuard(c, client, g.owner, g.repo, attentionFile)
+	if err != nil {
+		return nil, nil, err
+	}
+	q, err := wire.New(tr, dir, mergeq.Config{}, client, g.owner, g.repo, wire.WithGuard(guard))
 	if err != nil {
 		return nil, nil, err
 	}

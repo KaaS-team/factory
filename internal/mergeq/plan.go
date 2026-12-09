@@ -14,6 +14,7 @@ const DefaultBatchSize = 4
 // Entry is one queued PR and the head it had when it was queued.
 type Entry struct {
 	ID       string
+	PR       int // the pull request number; 0 when the store does not know it
 	Head     string
 	Single   bool   // tested alone, never in a batch with other PRs
 	Risk     string // the risk class the classifier gave the change: low, medium or high; empty when unclassified
