@@ -1,10 +1,24 @@
 package main
 
 import (
+	"bytes"
+	"context"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
+	"time"
+
+	"github.com/KaaS-team/factory/internal/api"
+	"github.com/KaaS-team/factory/internal/api/porttest"
+	"github.com/KaaS-team/factory/internal/config"
+	"github.com/KaaS-team/factory/internal/core"
+	"github.com/KaaS-team/factory/internal/mergeq"
+	"github.com/KaaS-team/factory/internal/meter"
+	"github.com/KaaS-team/factory/internal/reconcile"
+	"github.com/KaaS-team/factory/internal/store"
 )
 
 func writeChanges(t *testing.T, body string) string {
@@ -133,5 +147,151 @@ func TestMerge_ModeNeedsItsHooks(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%v: err = %v, want %q", c.args, err, c.want)
 		}
+	}
+}
+
+// trackerQueue stands in for the tracker's own merge queue: its Run lands everything queued, which is
+// what `factory run` did at its merge step before the landing policy sat in front of it.
+type trackerQueue struct {
+	mu     sync.Mutex
+	queued []mergeq.Entry
+	ran    bool
+}
+
+func (q *trackerQueue) Enqueue(_ context.Context, id api.TicketID, _ int) error {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	q.queued = append(q.queued, mergeq.Entry{ID: string(id)})
+	return nil
+}
+
+func (q *trackerQueue) Queued(context.Context) ([]mergeq.Entry, error) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return append([]mergeq.Entry(nil), q.queued...), nil
+}
+
+func (q *trackerQueue) Run(context.Context) (mergeq.Report, error) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	q.ran = true
+	var rep mergeq.Report
+	for _, e := range q.queued {
+		rep.Landed = append(rep.Landed, e.ID)
+	}
+	q.queued = nil
+	return rep, nil
+}
+
+// TestRun_MergeStepRunsFactoryMergeInEveryMode walks a `factory run` loop with one ticket from
+// dispatch to its merge step under each landing.mode and checks the step is a `factory merge` round:
+// off lands nothing and runs no hook, trial runs landing.test_cmd and lands nothing, confident lands
+// with landing.land_cmd and then the revert watch reverts a red main, and a hard limit hands the
+// ticket to a human. The tracker's own queue never runs.
+func TestRun_MergeStepRunsFactoryMergeInEveryMode(t *testing.T) {
+	type mode struct {
+		name    string
+		landing func(test, land, ci, revert string) config.Landing
+		files   []string
+		// phase is where the merge step leaves the ticket; trackerQueue keeps no phase, so done means queued.
+		phase  api.Phase
+		tested bool
+		landed bool
+		out    []string
+	}
+	confident := func(test, land, ci, revert string) config.Landing {
+		return config.Landing{Mode: "confident", Autopilot: "dev", Threshold: 0, Denied: []string{"infra/**"},
+			TestCmd: test, LandCmd: land, RevertWatch: true, CICmd: ci, RevertCmd: revert, WatchWindow: time.Minute}
+	}
+	for _, m := range []mode{
+		{name: "off", landing: func(test, land, _, _ string) config.Landing {
+			return config.Landing{Mode: "off", TestCmd: test, LandCmd: land}
+		}, phase: api.PhaseDone, out: []string{"hold\ta\tmerge mode is off\n"}},
+		{name: "trial", landing: func(test, land, _, _ string) config.Landing {
+			return config.Landing{Mode: "trial", Autopilot: "stage", TestCmd: test, LandCmd: land}
+		}, phase: api.PhaseDone, tested: true, out: []string{"trial\ta\t", "tested\ta\n", "would-land\ta\n"}},
+		{name: "confident", landing: confident, phase: api.PhaseMerged, tested: true, landed: true,
+			out: []string{"land\ta\t\n", "landed\ta\tsha-factory/a-a1\n", "watch\treverted\tred\trev-sha-factory/a-a1\n"}},
+		{name: "confident-no-diff", landing: confident, files: []string{}, phase: api.PhaseDone,
+			out: []string{"hold\ta\tno observed branch and diff files\n"}},
+		{name: "confident-denied", landing: confident, files: []string{"infra/prod.tf"}, phase: api.PhaseNeedsHuman,
+			out: []string{"reject\ta\tinfra/prod.tf is under the denied path infra/**\n"}},
+	} {
+		t.Run(m.name, func(t *testing.T) {
+			ctx := context.Background()
+			test, tested := marker(t, "test", "true")
+			land, landed := marker(t, "land", `echo "sha-$FACTORY_MERGE_BRANCHES"`)
+			l := m.landing(test, land, `echo red`, `echo "rev-$FACTORY_MERGE_SHA"`)
+			tr := porttest.NewTracker(api.Ticket{ID: "a", Repo: "r", Title: "t a", Body: "## Acceptance\n- AC-1: it works\n"})
+			obs := porttest.NewObserver()
+			inner := &trackerQueue{}
+			var out bytes.Buffer
+			q, err := newLandingQueue(inner, obs.Latest, l, &out, &sync.WaitGroup{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			st, err := store.Open(filepath.Join(t.TempDir(), "s.db"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = st.Close() })
+			c, err := core.New(core.Deps{Tracker: tr, Dispatcher: porttest.NewDispatcher(1), Observer: obs, Store: st,
+				Meter: meter.New(meter.Budgets{}, time.Now), Queue: q, Clock: core.RealClock{}},
+				core.Config{Reconcile: reconcile.Config{Tick: time.Minute}, EventBuffer: 64})
+			if err != nil {
+				t.Fatal(err)
+			}
+			c.Tick(ctx) // dispatch
+			if tr.Phases["a"] != api.PhaseRunning && tr.Phases["a"] != api.PhaseClaimed {
+				t.Fatalf("after dispatch a is %s", tr.Phases["a"])
+			}
+			green := true
+			files := m.files
+			if files == nil {
+				files = []string{"app/a.go"}
+			}
+			obs.Set(api.Observation{Ticket: "a", Attempt: 1, Branch: "factory/a-a1", HasReport: true, PR: 7,
+				ChecksGreen: &green, DiffFiles: files, LastPush: time.Now()})
+			c.Tick(ctx) // the report is in: the ticket reaches the merge step
+			q.watches.Wait()
+
+			if inner.ran {
+				t.Error("the tracker's queue ran; the merge step must be a factory merge round")
+			}
+			if got := tr.Phases["a"]; got != m.phase {
+				t.Errorf("phase = %s, want %s\nout:\n%s", got, m.phase, out.String())
+			}
+			if tested() != m.tested {
+				t.Errorf("landing.test_cmd ran = %v, want %v", tested(), m.tested)
+			}
+			if landed() != m.landed {
+				t.Errorf("landing.land_cmd ran = %v, want %v", landed(), m.landed)
+			}
+			for _, want := range m.out {
+				if !strings.Contains(out.String(), want) {
+					t.Errorf("out lacks %q:\n%s", want, out.String())
+				}
+			}
+		})
+	}
+}
+
+// TestRun_LandingConfigRefusedAtStart: a run refuses a mode missing its hook, and a line limit it
+// cannot enforce, before the loop starts.
+func TestRun_LandingConfigRefusedAtStart(t *testing.T) {
+	latest := porttest.NewObserver().Latest
+	for _, c := range []struct {
+		l    config.Landing
+		want string
+	}{
+		{config.Landing{Mode: "trial"}, "needs landing.test_cmd"},
+		{config.Landing{Mode: "confident", TestCmd: "true", LandCmd: "echo s", MaxLines: 10}, "landing.max_lines is not supported"},
+	} {
+		if _, err := newLandingQueue(&trackerQueue{}, latest, c.l, io.Discard, &sync.WaitGroup{}); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%+v: err = %v, want %q", c.l, err, c.want)
+		}
+	}
+	if _, err := newLandingQueue(&trackerQueue{}, latest, config.Landing{Mode: "off", MaxLines: 10}, io.Discard, &sync.WaitGroup{}); err != nil {
+		t.Errorf("mode off with a line limit: %v", err)
 	}
 }

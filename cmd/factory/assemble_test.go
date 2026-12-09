@@ -290,8 +290,11 @@ func TestGitHubDepsAreReal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := live.Queue.(*mergeq.CoreQueue); !ok {
-		t.Errorf("github queue is %T, want *mergeq.CoreQueue", live.Queue)
+	// The run's merge step is a `factory merge` round in front of the tracker's queue.
+	if lq, ok := live.Queue.(landingQueue); !ok {
+		t.Errorf("github queue is %T, want landingQueue", live.Queue)
+	} else if _, ok := lq.MergeQueue.(*mergeq.CoreQueue); !ok {
+		t.Errorf("github tracker queue is %T, want *mergeq.CoreQueue", lq.MergeQueue)
 	}
 	// The loop gets the step log, so a restart replays what the last run completed.
 	if live.Log == nil {
@@ -318,7 +321,7 @@ func TestGitHubDepsAreReal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := d.Queue.(notConfiguredQueue); !ok || d.Dispatcher.Name() != "local" {
+	if lq, ok := d.Queue.(landingQueue); !ok || lq.MergeQueue != (notConfiguredQueue{}) || d.Dispatcher.Name() != "local" {
 		t.Errorf("linear: queue %T, dispatcher %q", d.Queue, d.Dispatcher.Name())
 	}
 }
