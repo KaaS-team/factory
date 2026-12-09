@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"sync"
 	"time"
 
 	"github.com/KaaS-team/factory/internal/gate"
@@ -27,6 +28,20 @@ type Gate struct {
 
 var _ mergeq.Gate = Gate{}
 
+// worktreeLocks holds one mutex per clone directory. git worktree add and remove read every
+// worktree's admin dir under .git/worktrees, so one racing another's half-written or half-deleted
+// dir fails with "failed to read .../commondir". The speculative probe runs gates at once, so the
+// add and the remove take this lock; the gate command itself still runs in parallel.
+var worktreeLocks sync.Map // clone dir -> *sync.Mutex
+
+func (g Gate) worktree(ctx context.Context, args ...string) error {
+	mu, _ := worktreeLocks.LoadOrStore(g.G.Dir, new(sync.Mutex))
+	mu.(*sync.Mutex).Lock()
+	defer mu.(*sync.Mutex).Unlock()
+	_, err := Git{G: g.G}.must(ctx, append([]string{"worktree"}, args...)...)
+	return err
+}
+
 // Run grades ref. Only a GREEN FACTORY_GATES line passes; the verdict's log is the gate output tail.
 func (g Gate) Run(ctx context.Context, ref string) (mergeq.Verdict, error) {
 	dir, err := os.MkdirTemp("", "factory-gate-")
@@ -34,11 +49,10 @@ func (g Gate) Run(ctx context.Context, ref string) (mergeq.Verdict, error) {
 		return mergeq.Verdict{}, fmt.Errorf("gate worktree: %w", err)
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
-	wt := Git{G: g.G}
-	if _, err := wt.must(ctx, "worktree", "add", "-q", "--detach", dir, ref); err != nil {
+	if err := g.worktree(ctx, "add", "-q", "--detach", dir, ref); err != nil {
 		return mergeq.Verdict{}, err
 	}
-	defer func() { _, _ = wt.must(context.WithoutCancel(ctx), "worktree", "remove", "--force", dir) }()
+	defer func() { _ = g.worktree(context.WithoutCancel(ctx), "remove", "--force", dir) }()
 	cmd, timeout := g.Command, g.Timeout
 	if cmd == "" {
 		cmd = DefaultGateCommand
