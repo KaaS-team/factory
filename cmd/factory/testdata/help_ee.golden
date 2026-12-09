@@ -11,6 +11,7 @@ Available Commands:
   ask            Ask a read-only question about a running or finished ticket, answered from its ledger and transcript
   attention      List what needs a person: approvals, refusals, stops and missing proof
   audit          Read the audit log of what the factory did
+  best-of        Run one ready ticket on N agents and keep the branch whose gate is green with the smallest diff
   board          Open the terminal board
   browsercheck   Run browser steps in headless Chrome and print one FACTORY_GATES line
   cancel         Cancel a ticket's running session
@@ -200,6 +201,20 @@ Usage:
 
 Flags:
   -h, --help   help for verify
+
+=== factory best-of
+Run one ready ticket on N agents and keep the branch whose gate is green with the smallest diff
+
+Usage:
+  factory best-of <ticket> [flags]
+
+Flags:
+      --agent strings           agents the attempts run on, in turn (repeat or comma-separate) (default [claude])
+      --base string             ref every attempt starts from (default "HEAD")
+      --gate string             gate command run in each worktree; only a GREEN FACTORY_GATES line passes (default "if [ -x .factory/gates.sh ]; then .factory/gates.sh; else gates.sh; fi")
+      --gate-timeout duration   limit per gate run (default 30m0s)
+  -h, --help                    help for best-of
+      --n int                   number of attempts (default 2)
 
 === factory board
 Open the terminal board

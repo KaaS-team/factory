@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/KaaS-team/factory/internal/agent"
 )
@@ -132,5 +133,29 @@ func TestSpecRefused(t *testing.T) {
 func TestNumstat(t *testing.T) {
 	if n := numstat("3\t1\ta.go\n-\t-\tlogo.png\n10\t0\tb.go\n"); n != 15 {
 		t.Fatalf("numstat = %d", n)
+	}
+}
+
+func TestSpread(t *testing.T) {
+	a, b := fakeAgent{name: "a"}, fakeAgent{name: "b"}
+	var got []string
+	for _, x := range Spread([]agent.Agent{a, b}, 3) {
+		got = append(got, x.Name())
+	}
+	if strings.Join(got, " ") != "a b a" || Spread(nil, 2) != nil {
+		t.Fatalf("spread = %v", got)
+	}
+}
+
+func TestVerifiedTakesOnlyGreen(t *testing.T) {
+	dir := t.TempDir()
+	green := `echo "FACTORY_GATES: status=GREEN passed=1 failed=0 skipped=0 failed_gates="`
+	if err := Verified(green, time.Minute)(context.Background(), dir); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []string{"true", `echo "FACTORY_GATES: status=RED passed=0 failed=1 skipped=0 failed_gates=x"`} {
+		if err := Verified(c, time.Minute)(context.Background(), dir); err == nil {
+			t.Fatalf("%q passed", c)
+		}
 	}
 }
