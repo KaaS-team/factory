@@ -9,11 +9,16 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"sync"
 	"time"
 
+	"github.com/KaaS-team/factory/internal/api"
 	"github.com/KaaS-team/factory/internal/config"
+	"github.com/KaaS-team/factory/internal/core"
 	"github.com/KaaS-team/factory/internal/merge"
+	"github.com/KaaS-team/factory/internal/mergeq"
 	"github.com/KaaS-team/factory/internal/queue"
+	"github.com/KaaS-team/factory/internal/store"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 )
@@ -137,18 +142,38 @@ func landingPolicy(c config.Landing) (merge.Policy, error) {
 		Limits: merge.Limits{MaxFiles: c.MaxFiles, MaxLines: c.MaxLines, Denied: c.Denied}}, nil
 }
 
-func runMerge(ctx context.Context, out io.Writer, c config.Landing, items []queue.Item) error {
+// checkLanding returns the policy for c, or why its mode cannot run: a mode that tests needs
+// landing.test_cmd, confident needs landing.land_cmd, and the revert watch needs its two hooks.
+func checkLanding(c config.Landing) (merge.Policy, error) {
 	p, err := landingPolicy(c)
 	if err != nil {
-		return err
+		return merge.Policy{}, err
 	}
 	switch {
 	case p.Mode != merge.ModeOff && c.TestCmd == "":
-		return fmt.Errorf("landing.mode %s needs landing.test_cmd", p.Mode)
+		return p, fmt.Errorf("landing.mode %s needs landing.test_cmd", p.Mode)
 	case p.Mode == merge.ModeConfident && c.LandCmd == "":
-		return errors.New("landing.mode confident needs landing.land_cmd")
+		return p, errors.New("landing.mode confident needs landing.land_cmd")
 	case p.Mode == merge.ModeConfident && c.RevertWatch && (c.CICmd == "" || c.RevertCmd == ""):
-		return errors.New("landing.revert_watch needs landing.ci_cmd and landing.revert_cmd")
+		return p, errors.New("landing.revert_watch needs landing.ci_cmd and landing.revert_cmd")
+	}
+	return p, nil
+}
+
+// runMerge is `factory merge`: one round, then the revert watch on what landed.
+func runMerge(ctx context.Context, out io.Writer, c config.Landing, items []queue.Item) error {
+	r, err := mergeRound(ctx, out, c, items)
+	if err != nil || len(r.Landed) == 0 {
+		return err
+	}
+	return watchLanded(ctx, out, c, items, r)
+}
+
+// mergeRound decides and tests items under c and lands the green prefix, printing one line per result.
+func mergeRound(ctx context.Context, out io.Writer, c config.Landing, items []queue.Item) (queue.Round, error) {
+	p, err := checkLanding(c)
+	if err != nil {
+		return queue.Round{}, err
 	}
 	q := &queue.Queue{Policy: p, Test: hookTester{c.TestCmd, items}, Land: hookLander{c.LandCmd, items}, MaxBatch: c.MaxBatch}
 	r, err := q.Run(ctx, items)
@@ -171,12 +196,11 @@ func runMerge(ctx context.Context, out io.Writer, c config.Landing, items []queu
 	for _, id := range r.Ejected {
 		_, _ = fmt.Fprintf(out, "ejected\t%s\n", id)
 	}
-	if err != nil {
-		return err
-	}
-	if len(r.Landed) == 0 {
-		return nil
-	}
+	return r, err
+}
+
+// watchLanded runs the revert watch on r's landing when landing.revert_watch is true.
+func watchLanded(ctx context.Context, out io.Writer, c config.Landing, items []queue.Item, r queue.Round) error {
 	if !c.RevertWatch {
 		_, _ = fmt.Fprintln(out, "watch\toff")
 		return nil
@@ -185,6 +209,121 @@ func runMerge(ctx context.Context, out io.Writer, c config.Landing, items []queu
 	res, err := w.Watch(ctx, r.LandedSHA, landedItems(items, r.Landed))
 	_, _ = fmt.Fprintf(out, "watch\t%s\t%s\t%s\n", res.Outcome, res.LastCI, res.RevertSHA)
 	return err
+}
+
+// landingQueue is the merge step of `factory run`. Enqueue and Queued stay with the tracker's queue;
+// Run is a `factory merge` round over the queued tickets, so landing.mode, the autopilot, the hard
+// limits and the revert watch apply to a run. Mode off lands nothing and trial changes no ticket.
+type landingQueue struct {
+	core.MergeQueue
+	// latest reads a queued ticket's newest observation: its branch, diff files and checks.
+	latest  func(context.Context, api.TicketID) (api.Observation, error)
+	landing config.Landing
+	out     io.Writer
+	// watches counts revert watches still running; each one runs beside the loop, not in it.
+	watches *sync.WaitGroup
+}
+
+// newLandingQueue wraps q, or refuses a landing config `factory run` cannot honour.
+func newLandingQueue(q core.MergeQueue, latest func(context.Context, api.TicketID) (api.Observation, error), c config.Landing, out io.Writer) (landingQueue, error) {
+	p, err := checkLanding(c)
+	if err != nil {
+		return landingQueue{}, err
+	}
+	if p.Mode != merge.ModeOff && p.Limits.MaxLines > 0 {
+		// A run's observation has no changed-line count, so the limit could not be enforced.
+		return landingQueue{}, errors.New("landing.max_lines is not supported by factory run: a run does not count changed lines")
+	}
+	return landingQueue{MergeQueue: q, latest: latest, landing: c, out: &lockedWriter{w: out}, watches: &sync.WaitGroup{}}, nil
+}
+
+func (q landingQueue) Run(ctx context.Context) (mergeq.Report, error) {
+	entries, err := q.Queued(ctx)
+	if err != nil {
+		return mergeq.Report{}, err
+	}
+	mode, _ := merge.ParseMode(q.landing.Mode)
+	items := make([]queue.Item, 0, len(entries))
+	for _, e := range entries {
+		var o api.Observation
+		if mode != merge.ModeOff {
+			// Off decides nothing from the observation, so it reads none.
+			o, err = q.latest(ctx, api.TicketID(e.ID))
+			if errors.Is(err, store.ErrSessionNotRecorded) {
+				_, _ = fmt.Fprintf(q.out, "hold\t%s\tno recorded session to observe\n", e.ID)
+				continue
+			}
+			if err != nil {
+				return mergeq.Report{}, fmt.Errorf("merge step %s: %w", e.ID, err)
+			}
+		}
+		items = append(items, runItem(e, o))
+	}
+	r, err := mergeRound(ctx, q.out, q.landing, items)
+	rep := mergeq.Report{Landed: r.Landed, GateRuns: len(r.Tested)}
+	if mode == merge.ModeConfident {
+		rep.Ejected = ejections(items, r)
+	}
+	if err == nil && len(r.Landed) > 0 {
+		q.watches.Add(1)
+		go func() {
+			defer q.watches.Done()
+			if err := watchLanded(ctx, q.out, q.landing, items, r); err != nil {
+				_, _ = fmt.Fprintf(q.out, "watch\terror\t%v\n", err)
+			}
+		}()
+	}
+	return rep, err
+}
+
+// runItem is what a run knows about a queued ticket. It has no confidence score, so confident mode
+// lands from a run only at landing.threshold 0, and no human approval, so autopilot prod never lands.
+func runItem(e mergeq.Entry, o api.Observation) queue.Item {
+	ci := merge.CIPending
+	if o.ChecksGreen != nil {
+		ci = merge.CIRed
+		if *o.ChecksGreen {
+			ci = merge.CIGreen
+		}
+	}
+	return queue.Item{Branch: o.Branch, Change: merge.Change{ID: e.ID, Files: o.DiffFiles, CI: ci}}
+}
+
+// ejections hands every rejected or ejected ticket to a human, with the reason as the log tail.
+func ejections(items []queue.Item, r queue.Round) []mergeq.Ejection {
+	var out []mergeq.Ejection
+	seen := map[string]bool{}
+	add := func(id, why string) {
+		if !seen[id] {
+			seen[id] = true
+			out = append(out, mergeq.Ejection{ID: id, LogTail: why})
+		}
+	}
+	for _, id := range r.Ejected {
+		why := strings.Join(r.Decisions[id].Reasons, "; ")
+		if r.Decisions[id].Action != merge.Reject {
+			why = "landing.test_cmd went red with this change on the stack"
+		}
+		add(id, why)
+	}
+	for _, it := range items {
+		if d := r.Decisions[it.Change.ID]; d.Action == merge.Reject {
+			add(it.Change.ID, strings.Join(d.Reasons, "; "))
+		}
+	}
+	return out
+}
+
+// lockedWriter lets a revert watch print beside the next round.
+type lockedWriter struct {
+	mu sync.Mutex
+	w  io.Writer
+}
+
+func (l *lockedWriter) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.w.Write(p)
 }
 
 func landedItems(items []queue.Item, ids []string) []queue.Item {

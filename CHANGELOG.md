@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Merging: `factory run`'s merge step is now a `factory merge` round, so `landing.mode`, the autopilot, the hard limits and the revert watch apply to a run. `landing.mode` is `off` by default, so a run lands nothing until it is set to `confident` with `landing.test_cmd` and `landing.land_cmd`; the tracker's own merge queue no longer lands from a run. See `docs/merge.md`.
+
 ## v9.2.0
 
 More trackers, a Kubernetes dispatcher, chat notifications, a merge command, a live run terminal and diff review, and the admin console behind SSO.

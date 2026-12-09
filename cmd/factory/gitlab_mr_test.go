@@ -99,7 +99,7 @@ func TestGitLabDepsMergeRequests(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := deps.Queue.(notConfiguredQueue); ok {
+	if lq, ok := deps.Queue.(landingQueue); !ok || lq.MergeQueue == (notConfiguredQueue{}) {
 		t.Fatal("gitlab got the not-configured queue")
 	}
 	ctx := context.Background()
@@ -131,7 +131,7 @@ func TestGitLabDepsMergeRequests(t *testing.T) {
 	f.heads[13] = "ccc333"
 	f.mu.Unlock()
 
-	rep, err := deps.Queue.Run(ctx)
+	rep, err := deps.Queue.(landingQueue).MergeQueue.Run(ctx) // the tracker queue under the landing step
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -170,7 +170,7 @@ func TestGitLabMergeRaceRefused(t *testing.T) {
 	if err := deps.Queue.Enqueue(ctx, "7", 12); err != nil {
 		t.Fatal(err)
 	}
-	rep, err := deps.Queue.Run(ctx)
+	rep, err := deps.Queue.(landingQueue).MergeQueue.Run(ctx) // the tracker queue under the landing step
 	if err != nil {
 		t.Fatal(err)
 	}
