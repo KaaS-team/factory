@@ -14,7 +14,10 @@ import (
 	"testing"
 )
 
-const realValue = "ghp_real_value_123"
+const (
+	realValue  = "ghp_real_value_123"
+	agentValue = "ghs_agent_value_456"
+)
 
 // rig is a proxy in front of one local TLS upstream. Every hostname resolves
 // to the address in lookupIP and every dial lands on the upstream.
@@ -37,7 +40,8 @@ func newRig(t *testing.T, n Network, lookupIP string) *rig {
 	t.Cleanup(r.upstream.Close)
 	secrets, err := NewSecrets(DefaultMinWildcardLabels,
 		Secret{Name: "GH_TOKEN", Value: realValue, Hosts: []string{"api.github.com"}},
-		Secret{Name: "NPM_TOKEN", Value: "npm_real", Hosts: []string{"*.npmjs.org"}})
+		Secret{Name: "NPM_TOKEN", Value: "npm_real", Hosts: []string{"*.npmjs.org"}},
+		Secret{Name: "AGENT_TOKEN", Value: agentValue, Hosts: []string{"github.com", "api.github.com"}, Kind: KindProposal})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,7 +74,12 @@ func newRig(t *testing.T, n Network, lookupIP string) *rig {
 
 func (r *rig) get(t *testing.T, target, header string) (int, string, error) {
 	t.Helper()
-	req, _ := http.NewRequest("GET", target, nil)
+	return r.do(t, "GET", target, header)
+}
+
+func (r *rig) do(t *testing.T, method, target, header string) (int, string, error) {
+	t.Helper()
+	req, _ := http.NewRequest(method, target, nil)
 	req.Header.Set("Authorization", header)
 	resp, err := r.client.Do(req)
 	if err != nil {

@@ -8,6 +8,8 @@
 // refused whole, so nothing is forwarded and no value is echoed:
 //
 //   - a placeholder for a secret that is unknown or not listed for the host;
+//   - a KindProposal secret on a request ProposalAllows refuses: a git push, a merge, or any
+//     write other than opening a pull request or commenting;
 //   - a placeholder in a URL, or in a request sent over cleartext http;
 //   - a destination the Network rules deny, by name or by any resolved address;
 //   - a destination that is or resolves to a non-public address (loopback,

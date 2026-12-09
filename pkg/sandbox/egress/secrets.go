@@ -38,6 +38,8 @@ type Secret struct {
 	// Hosts are the only destinations Value may be sent to: exact domains or
 	// "*.suffix" wildcards no broader than the gate's depth.
 	Hosts []string `json:"hosts"`
+	// Kind limits the requests Value may ride on; empty is KindFull.
+	Kind Kind `json:"kind,omitempty"`
 }
 
 // String hides the value.
@@ -88,6 +90,8 @@ func NewSecrets(minLabels int, list ...Secret) (*Secrets, error) {
 			return nil, fmt.Errorf("secret %q has no value", s.Name)
 		case len(s.Hosts) == 0:
 			return nil, fmt.Errorf("secret %q lists no hosts", s.Name)
+		case s.Kind != KindFull && s.Kind != KindProposal:
+			return nil, fmt.Errorf("secret %q has unknown kind %q", s.Name, s.Kind)
 		}
 		seen[s.Name] = true
 		for _, h := range s.Hosts {
@@ -164,8 +168,12 @@ func (s *Secrets) AppliesTo(host string) bool {
 // Expand replaces each placeholder in text with its real value. It fails
 // closed: a placeholder that names an unknown secret, or one not permitted for
 // host, returns ErrSecretNotPermitted and no text. Substituted values are not
-// scanned again, and an unterminated placeholder stays literal.
-func (s *Secrets) Expand(host, text string) (string, error) {
+// scanned again, and an unterminated placeholder stays literal. With no request to check, a
+// KindProposal secret is refused too; the proxy uses ExpandRequest.
+func (s *Secrets) Expand(host, text string) (string, error) { return s.expand(host, false, text) }
+
+// expand is Expand; proposal says the request is one a KindProposal secret may ride on.
+func (s *Secrets) expand(host string, proposal bool, text string) (string, error) {
 	host = normalizeHost(host)
 	var b strings.Builder
 	for {
@@ -182,6 +190,9 @@ func (s *Secrets) Expand(host, text string) (string, error) {
 		sec, ok := s.lookup(name)
 		if !ok || !matchAny(sec.Hosts, host, nil) {
 			return "", fmt.Errorf("%w: %q for %q", ErrSecretNotPermitted, name, host)
+		}
+		if sec.Kind == KindProposal && !proposal {
+			return "", fmt.Errorf("%w: %q is a %s token and may not make this request", ErrSecretNotPermitted, name, sec.Kind)
 		}
 		b.WriteString(text[:i])
 		b.WriteString(sec.Value)
