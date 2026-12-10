@@ -59,7 +59,7 @@ func Config() string {
 	}
 	b.WriteString(".\nEach key is a path in `.factory/factory.yaml` and the variable `FACTORY_<KEY>` with dots as underscores.\n")
 	b.WriteString("The flags layer has one key: `slots`, set by `factory run --slots`.\n")
-	b.WriteString("Keys under `models.` are open: any tier name takes a string.\n\n")
+	b.WriteString("Keys under `models.` are open: any tier name takes a string. A session's model is the first of: `models.stage_<node>` for its workflow stage, its tier through `models.<tier>`, `models.kind_<label>` for a ticket label, then with `route_by_size` on `models.small`, `models.medium` or `models.large` for the ticket's size, else the built-in size default.\n\n")
 	b.WriteString("| Key | Type | Default | Layer rule |\n|---|---|---|---|\n")
 	for _, k := range config.Describe() {
 		fmt.Fprintf(&b, "| `%s` | %s | `%s` | %s |\n", k.Key, k.Type, k.Default, k.Rule)

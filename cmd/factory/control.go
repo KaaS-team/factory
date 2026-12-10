@@ -36,6 +36,7 @@ import (
 	"github.com/KaaS-team/factory/internal/policygate"
 	"github.com/KaaS-team/factory/internal/reconcile"
 	"github.com/KaaS-team/factory/internal/reconcile/eventlog"
+	"github.com/KaaS-team/factory/internal/route"
 	boxrt "github.com/KaaS-team/factory/internal/runtime"
 	"github.com/KaaS-team/factory/internal/store"
 	"github.com/KaaS-team/factory/internal/tracker/asana"
@@ -592,10 +593,10 @@ func openStore() (*store.Store, error) {
 
 func coreConfig(c config.Config) core.Config {
 	return core.Config{
-		Reconcile:   reconcile.Config{Tick: c.PollInterval, StallAfter: c.StallAfter, MaxAttempts: c.MaxRetries, MaxConcurrent: c.Slots, Base: c.Base},
-		Team:        c.Repo,
-		Budget:      api.Budget{USD: c.Budgets.Ticket},
-		RouteBySize: c.RouteBySize,
+		Reconcile: reconcile.Config{Tick: c.PollInterval, StallAfter: c.StallAfter, MaxAttempts: c.MaxRetries, MaxConcurrent: c.Slots, Base: c.Base},
+		Team:      c.Repo,
+		Budget:    api.Budget{USD: c.Budgets.Ticket},
+		Route:     route.Config{Models: c.Models, BySize: c.RouteBySize},
 	}
 }
 
