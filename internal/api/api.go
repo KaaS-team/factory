@@ -178,6 +178,13 @@ type Thread interface {
 	PutSpendComment(ctx context.Context, id TicketID, body string) error
 }
 
+// OwnComments is the optional Tracker read for queued follow-ups: the bodies of the comments the
+// tracker's own login wrote on a ticket, oldest first. Only those are read back into a brief, so a
+// stranger's comment cannot steer a session.
+type OwnComments interface {
+	OwnComments(ctx context.Context, id TicketID) ([]string, error)
+}
+
 // Event is one line of the NDJSON stream (`factory run --headless`).
 type Event struct {
 	V      int            `json:"v"`
