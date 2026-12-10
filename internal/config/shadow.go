@@ -13,16 +13,19 @@ func ShadowModes() []string { return []string{ShadowOff, ShadowObserve, ShadowOn
 
 // ShadowMode is the one resolver of a workflow's shadow mode. An empty workflow is the configured
 // default workflow. The legacy global `shadow: true` migrates to observe for every workflow, and wins
-// over a shadow_modes entry, so an org that forces shadow on still holds every workflow to observe.
-// A workflow with no entry is on.
+// over an `on` entry, so an org that forces shadow on still holds every workflow to observe. An `off`
+// entry stays off. A workflow with no entry is on.
 func (c Config) ShadowMode(workflow string) string {
-	if c.Shadow {
-		return ShadowObserve
-	}
 	if workflow == "" {
 		workflow = c.Workflow
 	}
-	if m, ok := c.ShadowModes[workflow]; ok {
+	m, ok := c.ShadowModes[workflow]
+	switch {
+	case m == ShadowOff:
+		return ShadowOff
+	case c.Shadow:
+		return ShadowObserve
+	case ok:
 		return m
 	}
 	return ShadowOn

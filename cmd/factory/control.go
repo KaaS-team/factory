@@ -505,6 +505,9 @@ func buildDeps(c config.Config) (core.Deps, error) {
 	if err != nil {
 		return core.Deps{}, err
 	}
+	if err := checkShadowModes(".", c.ShadowModes); err != nil {
+		return core.Deps{}, err
+	}
 	disp = shadow.Wrap(disp, c, shadow.NewFileWriter(shadow.DefaultPath), shadow.WithTracker(trk))
 	approvals, err := intake.OpenFileApprovals(specApprovalsPath)
 	if err != nil {

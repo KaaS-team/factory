@@ -208,16 +208,25 @@ func (d *dispatcher) record(a Action, s api.Session, msg string) error {
 // Wrap returns d routed per workflow under cfg.ShadowMode: a brief whose workflow observes goes to
 // the shadow dispatcher over d, recording to w, one whose workflow is off is refused, and one whose
 // workflow is on reaches d. When no workflow can observe or be off, Wrap returns d itself. The legacy
-// `shadow: true`, under which cfg.ShadowMode is observe for every workflow, returns the shadow
+// `shadow: true` with no workflow off returns the shadow
 // dispatcher whole, so its name and records stay as they were before per-workflow modes.
 func Wrap(d api.Dispatcher, cfg config.Config, w Writer, opts ...Option) api.Dispatcher {
-	if cfg.Shadow {
+	if cfg.Shadow && !anyOff(cfg.ShadowModes) {
 		return New(d, w, opts...)
 	}
-	if !anyNotOn(cfg.ShadowModes) {
+	if !cfg.Shadow && !anyNotOn(cfg.ShadowModes) {
 		return d
 	}
 	return &perWorkflow{on: d, observe: New(d, w, opts...), mode: cfg.ShadowMode}
+}
+
+func anyOff(modes map[string]string) bool {
+	for _, m := range modes {
+		if m == config.ShadowOff {
+			return true
+		}
+	}
+	return false
 }
 
 func anyNotOn(modes map[string]string) bool {

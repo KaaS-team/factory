@@ -49,6 +49,7 @@ const (
 	ceilTrue              // when the org sets true, a lower layer cannot set false
 	ceilForceTrue         // when the org sets true the value is true, whatever a lower layer sets
 	ceilFloor             // the value is never below the org's role; a lower layer may only raise it
+	ceilMode              // a lower layer may only pick a shadow mode at or below the org's (off, observe, on)
 )
 
 // spec describes one config key: its type, its bound, its minimum and its builtin value.
@@ -172,7 +173,7 @@ func lookup(key string) (spec, bool) {
 		return spec{key: key, kind: kString}, true
 	}
 	if wf, ok := strings.CutPrefix(key, "shadow_modes."); ok && wf != "" && !strings.Contains(wf, ".") {
-		return spec{key: key, kind: kShadowMode}, true
+		return spec{key: key, kind: kShadowMode, ceil: ceilMode}, true
 	}
 	return spec{}, false
 }
