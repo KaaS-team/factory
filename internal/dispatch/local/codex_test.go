@@ -79,8 +79,8 @@ func TestDefaultAgentIsClaude(t *testing.T) {
 
 // An agent the local dispatcher has no preset for is refused at start-up, by name.
 func TestUnknownAgentRefused(t *testing.T) {
-	_, _, err := newAgentLocal(t, "gemini", "exit 0\n", nil, nil)
-	if err == nil || !strings.Contains(err.Error(), `agent "gemini" has no local preset`) {
+	_, _, err := newAgentLocal(t, "aider", "exit 0\n", nil, nil)
+	if err == nil || !strings.Contains(err.Error(), `agent "aider" has no local preset`) {
 		t.Fatalf("err = %v", err)
 	}
 }
