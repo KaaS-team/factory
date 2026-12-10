@@ -11,6 +11,8 @@ import (
 	"github.com/KaaS-team/factory/internal/agent"
 	"github.com/KaaS-team/factory/internal/api"
 	"github.com/KaaS-team/factory/internal/observe"
+	"github.com/KaaS-team/factory/internal/redact"
+	"github.com/KaaS-team/factory/internal/tracker/sanitize"
 )
 
 // Asker answers the question an ask ticket holds, from the code and without changing it.
@@ -116,6 +118,11 @@ func (a AgentAsker) Answer(ctx context.Context, t api.Ticket) (string, error) {
 	if after != before {
 		return "", errors.New("the read-only ask stage changed the checkout")
 	}
+	// An answer that held a credential is refused whole: posting a redacted copy would still show
+	// where the agent found one.
+	if redact.Strict(res.Text) != res.Text {
+		return "", errors.New("the answer held a credential")
+	}
 	return res.Text, nil
 }
 
@@ -136,5 +143,5 @@ func askPrompt(t api.Ticket) string {
 	return "Answer the question in this issue from the code in this repository. Read only: change no file.\n" +
 		"Reply in markdown. Every line that states a fact must cite the file and line it rests on as path:line " +
 		"(for example internal/core/core.go:42). Leave out anything you cannot cite.\n\n" +
-		"# " + t.Title + "\n\n" + t.Body
+		"# " + sanitize.Prompt(t.Title) + "\n\n" + sanitize.Prompt(t.Body)
 }
