@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/KaaS-team/factory/internal/api"
+	"github.com/KaaS-team/factory/internal/api/porttest"
 	"github.com/KaaS-team/factory/internal/config"
 	"github.com/KaaS-team/factory/internal/dispatch/shadow"
 	"github.com/KaaS-team/factory/internal/firstrun"
@@ -182,6 +183,47 @@ func TestShadowModeCreatesNoBranch(t *testing.T) {
 	}
 	if git(t, dir, "for-each-ref", "refs/heads") == before {
 		t.Fatal("control: the unwrapped dispatcher should have created a branch")
+	}
+}
+
+// TestShadowRunPostsPlanAndVerifyAndCreatesNoBranch runs shadow mode from the config onboard wrote
+// with a tracker: one dispatch posts exactly one comment holding the plan and the verify verdict,
+// a repeated dispatch of the same attempt posts nothing more, and the repo gains no branch.
+func TestShadowRunPostsPlanAndVerifyAndCreatesNoBranch(t *testing.T) {
+	dir := repo(t)
+	if _, err := onboard.Run(t.Context(), onboard.Options{Dir: dir, Ready: runnerOpts()}); err != nil {
+		t.Fatal(err)
+	}
+	src, err := config.ReadRepo(os.DirFS(dir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	l, err := config.Load(config.Sources{Repo: src})
+	if err != nil {
+		t.Fatal(err)
+	}
+	trk := porttest.NewTracker(api.Ticket{ID: "7", Title: "Add a widget", Files: []string{"widget.go"},
+		Body: "## Acceptance\n\n- AC-1: a widget renders\n- AC-2: a test proves it\n"})
+	before := git(t, dir, "for-each-ref", "refs/heads")
+	inner := &fakeInner{dir: dir}
+	d := shadow.Wrap(inner, l.Config, &memWriter{}, shadow.WithTracker(trk))
+	for range 2 {
+		if _, err := d.Dispatch(t.Context(), api.Brief{Ticket: "7", Attempt: 1}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if after := git(t, dir, "for-each-ref", "refs/heads"); after != before || inner.calls != 0 {
+		t.Fatalf("shadow mode reached the dispatcher (calls=%d) or changed the branches:\nbefore %s\nafter  %s", inner.calls, before, after)
+	}
+	got := trk.Comments["7"]
+	if len(got) != 1 {
+		t.Fatalf("comments = %d, want 1: %q", len(got), got)
+	}
+	for _, want := range []string{shadow.Marker, "## Plan", "- [ ] AC-1: a widget renders", "- [ ] AC-2: a test proves it",
+		"Files: `widget.go`", "## Verify", "Verdict: pass", "No branch or pull request was made."} {
+		if !strings.Contains(got[0], want) {
+			t.Fatalf("comment lacks %q:\n%s", want, got[0])
+		}
 	}
 }
 
