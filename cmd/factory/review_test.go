@@ -155,3 +155,40 @@ func TestReviewSecondNeedsOtherFamily(t *testing.T) {
 		t.Fatalf("err %v out %q", err, out)
 	}
 }
+
+// TestReviewSecondFollowsBuilder: `factory review --second` reads the builder from the agents
+// config, so a codex-built change gets a claude second reviewer and a claude-built one does not.
+// Each fake agent binary records its own name when it runs.
+func TestReviewSecondFollowsBuilder(t *testing.T) {
+	for _, tc := range []struct{ builder, want string }{{"codex", "claude"}, {"claude", "codex"}} {
+		t.Run(tc.builder, func(t *testing.T) {
+			reviewRepo(t)
+			bin, log := t.TempDir(), filepath.Join(t.TempDir(), "ran")
+			for _, name := range []string{"claude", "codex"} {
+				script := "#!/bin/sh\necho " + name + " >> '" + log + "'\n"
+				if err := os.WriteFile(filepath.Join(bin, name), []byte(script), 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			git, err := exec.LookPath("git")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(git, filepath.Join(bin, "git")); err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv("PATH", bin)
+			if err := os.WriteFile(".factory/factory.yaml", []byte("agents: ["+tc.builder+"]\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			out, err := runReview(t, editAgent(func(string) error { return nil }), "--second")
+			if err != nil {
+				t.Fatalf("%v\n%s", err, out)
+			}
+			ran, _ := os.ReadFile(log)
+			if got := strings.Fields(string(ran)); len(got) != 1 || got[0] != tc.want {
+				t.Fatalf("builder %s: second reviewer ran %q, want %s", tc.builder, got, tc.want)
+			}
+		})
+	}
+}
