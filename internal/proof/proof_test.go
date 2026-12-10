@@ -64,3 +64,35 @@ func TestCheckBuildReport(t *testing.T) {
 		}
 	}
 }
+
+// The scope and bite rules: a changed file outside the plan passes only when the report names it, and
+// a goal test passes only when it failed with the change reverted. Unset evidence skips each rule.
+// tools/mutation runs both against a real module.
+func TestCheckScopeAndBite(t *testing.T) {
+	g := plan.ParseGoal("## Acceptance\n- AC-1: a\n")
+	full := "- [x] AC-1: a | test: TestA\n"
+	for _, c := range plan.Checkpoints {
+		full += "- [x] " + c.ID + ": none\n"
+	}
+	named := strings.Replace(full, plan.FilesOutsidePlan+": none", plan.FilesOutsidePlan+": README.md", 1)
+	green := Evidence{GateKnown: true, GateGreen: true, Goal: &g, Report: full, Planned: []string{"a/"}, Changed: []string{"a/a.go", "README.md"}, BiteKnown: true, Bitten: []string{"TestA"}}
+	cases := []struct {
+		name   string
+		edit   func(*Evidence)
+		reason string
+	}{
+		{"unplanned file not named", func(*Evidence) {}, "the build changed README.md"},
+		{"unplanned file named", func(e *Evidence) { e.Report = named }, ""},
+		{"no planned files", func(e *Evidence) { e.Planned = nil }, ""},
+		{"test does not bite", func(e *Evidence) { e.Report, e.Bitten = named, nil }, "goal row AC-1 test TestA passes with the change reverted"},
+		{"bite not measured", func(e *Evidence) { e.Report, e.Bitten, e.BiteKnown = named, nil, false }, ""},
+	}
+	for _, c := range cases {
+		e := green
+		c.edit(&e)
+		r := Check(e)
+		if r.OK != (c.reason == "") || !strings.Contains(r.Reason, c.reason) {
+			t.Errorf("%s: %+v, want reason containing %q", c.name, r, c.reason)
+		}
+	}
+}
