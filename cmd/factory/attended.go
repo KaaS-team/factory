@@ -17,9 +17,6 @@ type attended struct {
 
 var _ attention.Lister = attended{}
 
-// withAttention wraps ctl with the attention store at attentionFile.
-func withAttention(ctl api.Control) api.Control { return attended{Control: ctl, file: attentionFile} }
-
 func (a attended) Open(ctx context.Context) ([]attention.Item, error) {
 	st, err := attention.Open(a.file)
 	if err != nil {

@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -165,5 +166,44 @@ func TestJAndKMoveFocus(t *testing.T) {
 	}
 	if val != "jk" {
 		t.Errorf("typing j and k into a field gave %q", val)
+	}
+}
+
+// In a browser the observe page puts each would-be run and the human outcome on one row, and fits
+// 1280 px and 400 px with no sideways scroll of the page.
+func TestObservePageInBrowser(t *testing.T) {
+	ctx, base := browser(t)
+	type row struct {
+		Factory  string  `json:"factory"`
+		Human    string  `json:"human"`
+		Same     bool    `json:"same"`
+		Overflow bool    `json:"overflow"`
+		Rows     int     `json:"rows"`
+		Gap      float64 `json:"gap"`
+	}
+	const read = `(function(){
+  var r = document.getElementById("observe-101"), f = r.querySelector('[data-col="factory"]'), h = r.querySelector('[data-col="human"]');
+  return {factory: f.innerText, human: h.innerText, same: f.parentElement === h.parentElement,
+    gap: Math.abs(f.getBoundingClientRect().top - h.getBoundingClientRect().top),
+    overflow: document.documentElement.scrollWidth > window.innerWidth,
+    rows: document.querySelectorAll("tr[data-ticket]").length};
+})()`
+	for _, w := range []int64{1280, 400} {
+		tab, closeTab := chromedp.NewContext(ctx)
+		if err := chromedp.Do(tab, chromedp.EmulateViewport(w, 900), chromedp.Navigate(base+"/observe"), chromedp.WaitVisible(chromedp.CSS("#observe-101"))); err != nil {
+			closeTab()
+			t.Fatalf("at %d: %v", w, err)
+		}
+		got, err := chromedp.Run(tab, chromedp.Evaluate[row](read))
+		closeTab()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Rows != 2 || !got.Same || got.Gap > 1 || got.Overflow {
+			t.Errorf("at %d px: %+v", w, got)
+		}
+		if !strings.Contains(got.Factory, "factory/101-a1") || !strings.Contains(got.Human, "Closed as done") || !strings.Contains(got.Human, "by dana") {
+			t.Errorf("at %d px the row reads %q | %q", w, got.Factory, got.Human)
+		}
 	}
 }

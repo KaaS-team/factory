@@ -51,6 +51,7 @@ type Tracker struct {
 var (
 	_ api.Tracker    = (*Tracker)(nil)
 	_ api.Lister     = (*Tracker)(nil)
+	_ api.Outcomes   = (*Tracker)(nil)
 	_ observe.Parker = (*Tracker)(nil)
 )
 
@@ -196,6 +197,30 @@ func (t *Tracker) Get(ctx context.Context, id api.TicketID) (api.Ticket, error) 
 		return api.Ticket{}, fmt.Errorf("github tracker: %d is a pull request, not a ticket", n)
 	}
 	return t.ticket(is), nil
+}
+
+// Outcome reads what a person did with the issue: still open, closed as completed or as not
+// planned, and who closed it when.
+func (t *Tracker) Outcome(ctx context.Context, id api.TicketID) (api.HumanOutcome, error) {
+	n, err := number(id)
+	if err != nil {
+		return api.HumanOutcome{}, err
+	}
+	is, _, err := t.client.Issues.Get(ctx, t.owner, t.repo, n)
+	if err != nil {
+		return api.HumanOutcome{}, fmt.Errorf("github tracker: get issue %d: %w", n, err)
+	}
+	if is.GetState() != "closed" {
+		return api.HumanOutcome{State: api.OutcomeOpen}, nil
+	}
+	o := api.HumanOutcome{State: api.OutcomeClosed, By: is.GetClosedBy().GetLogin(), At: is.GetClosedAt().Time}
+	switch is.GetStateReason() {
+	case "completed":
+		o.State = api.OutcomeCompleted
+	case "not_planned":
+		o.State = api.OutcomeNotPlanned
+	}
+	return o, nil
 }
 
 // Comment posts body on the issue thread through sanitize.Publication (which drops every `<!--`), unless ctx came from
