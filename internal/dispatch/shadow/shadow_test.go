@@ -3,6 +3,7 @@ package shadow_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -151,5 +152,27 @@ func TestRecordTimeFromClock(t *testing.T) {
 	_, _ = d.Dispatch(context.Background(), brief("7", 1))
 	if !w.recs[0].Time.Equal(now) {
 		t.Fatalf("time = %v", w.recs[0].Time)
+	}
+}
+
+// A body with no acceptance rows fails verify; a planned body is checked as a one-ticket plan whose
+// blockers live elsewhere; a failed read posts nothing and surfaces.
+func TestReviewVerdicts(t *testing.T) {
+	bare := shadow.Review(api.Ticket{ID: "1", Body: "just do it"})
+	if bare.Verdict() != "reject" || len(bare.Problems) != 1 || !strings.Contains(bare.Comment(1), "Verdict: reject\n- refused: the issue has no acceptance lines") {
+		t.Fatalf("bare = %+v\n%s", bare, bare.Comment(1))
+	}
+	planned := shadow.Review(api.Ticket{ID: "2", Title: "t", Body: "<!-- factory:planned v1 -->\nDeps: #9\n\n## Files\n\n- `a.go`\n\n## Acceptance\n\n- AC-1: works\n"})
+	if planned.Verdict() != "pass" || len(planned.Files) != 1 || planned.Depends[0] != "#9" || !strings.Contains(planned.Comment(1), "Blocked by: #9") {
+		t.Fatalf("planned = %+v", planned)
+	}
+	noFiles := shadow.Review(api.Ticket{ID: "3", Title: "t", Body: "<!-- factory:planned v1 -->\n\n## Acceptance\n\n- AC-1: works\n"})
+	if noFiles.Verdict() != "reject" || noFiles.Problems[0] != "ticket 3 lists no Files." {
+		t.Fatalf("noFiles = %+v", noFiles)
+	}
+	trk := porttest.NewTracker()
+	d := shadow.New(porttest.NewDispatcher(1), &memWriter{}, shadow.WithTracker(trk))
+	if _, err := d.Dispatch(context.Background(), brief("404", 1)); err == nil || len(trk.Comments) != 0 {
+		t.Fatalf("missing ticket: err=%v comments=%v", err, trk.Comments)
 	}
 }
