@@ -69,7 +69,7 @@ factory retry <ticket>
 | Group | Commands |
 |---|---|
 | Set up | `doctor`, `smoke`, `init`, `onboard`, `first-run`, `ready`, `config`, `packs`, `add`, `upgrade`, `version` |
-| Plan and run | `plan`, `plan-review`, `triage`, `run`, `merge`, `stack`, `program`, `resume`, `dispatch`, `best-of`, `serve`, `worker`, `eval`, `design`, `review`, `review-dismiss`, `learn`, `repomap`, `checkpoint`, `browsercheck`, `apply` |
+| Plan and run | `plan`, `plan-review`, `triage`, `run`, `merge`, `stack`, `program`, `resume`, `dispatch`, `best-of`, `serve`, `worker`, `eval`, `design`, `review`, `review-dismiss`, `learn`, `repomap`, `checkpoint`, `browsercheck`, `apply`, `egress` |
 | Watch and steer | `status`, `queue`, `logs`, `open`, `steer`, `ask`, `manage`, `cancel`, `retry`, `board`, `dashboard`, `report`, `shadow`, `audit`, `attention`, `metrics` |
 | Connect | `mcp`, `a2a`, `intake` |
 

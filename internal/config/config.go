@@ -57,6 +57,12 @@ type Landing struct {
 	RevertCmd   string        `key:"revert_cmd"`
 }
 
+// Egress is the allowlist `factory egress` starts the session egress proxy with. Allow names the
+// only hosts a session may reach; an empty list refuses every destination.
+type Egress struct {
+	Allow []string `key:"allow"`
+}
+
 // Learn sends each new lesson to an MCP tool. SinkCommand is the stdio MCP server to start and
 // SinkTool the tool to call on it; both empty means no sink.
 type Learn struct {
@@ -126,6 +132,7 @@ type Config struct {
 	Learn                  Learn             `key:"learn"`
 	Notify                 Notify            `key:"notify"`
 	Landing                Landing           `key:"landing"`
+	Egress                 Egress            `key:"egress"`
 }
 
 // field finds the struct field a key path names. For "models.<tier>" it returns the map and the tier.

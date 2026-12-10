@@ -129,6 +129,8 @@ var specs = []spec{
 	{key: "landing.watch_window", kind: kDuration, def: 60 * time.Minute},
 	{key: "landing.ci_cmd", kind: kString, def: ""},
 	{key: "landing.revert_cmd", kind: kString, def: ""},
+	// egress.allow is the host allowlist of `factory egress`; an org value bounds every lower layer.
+	{key: "egress.allow", kind: kList, ceil: ceilSubset, def: []string{}},
 	{key: "github_app.id", kind: kInt, min: 0, def: 0},
 	{key: "github_app.installation_id", kind: kInt, min: 0, def: 0},
 	{key: "github_app.key_file", kind: kString, def: ""},
