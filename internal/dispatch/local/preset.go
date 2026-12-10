@@ -286,3 +286,31 @@ func codexArgv(perm agent.Permission) func(Run) ([]string, error) {
 		return append(argv, "--", r.Prompt), nil
 	}
 }
+
+// ACPPreset runs a stage on an agent that speaks ACP: argv starts it in ACP mode, and the dispatcher
+// drives it with agent.ACP.Drive over its stdin and stdout, sending the prompt as session/prompt.
+// The agent asks before each tool call and perm answers: PermEdit allows reads and edits and rejects
+// commands, PermRead also rejects edits. Like codex it has no spend cap or per-command allowlist.
+func ACPPreset(a agent.ACP, perm agent.Permission) Preset {
+	return Preset{
+		Argv: func(r Run) ([]string, error) {
+			if _, ok := stageTools[r.Stage]; !ok {
+				return nil, fmt.Errorf("local: unknown stage %q", r.Stage)
+			}
+			return append([]string{}, a.Argv...), nil
+		},
+		Unguarded: a.ID,
+		ACP:       perm,
+	}
+}
+
+// DefaultPresets are the presets of every agent the local dispatcher runs, each with a read-only
+// "-plan" twin: claude, codex and the ACP agents.
+func DefaultPresets() map[string]Preset {
+	out := map[string]Preset{"claude": ClaudePreset, "claude-plan": ClaudePlanPreset, "codex": CodexPreset, "codex-plan": CodexPlanPreset}
+	for _, a := range agent.ACPs() {
+		out[a.ID] = ACPPreset(a, agent.PermEdit)
+		out[a.ID+"-plan"] = ACPPreset(a, agent.PermRead)
+	}
+	return out
+}

@@ -12,6 +12,7 @@ import (
 	"maps"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"sort"
 	"strings"
@@ -19,6 +20,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/KaaS-team/factory/internal/agent"
 	"github.com/KaaS-team/factory/internal/api"
 	"github.com/KaaS-team/factory/internal/dispatch/brief"
 	"github.com/KaaS-team/factory/internal/dispatch/local/autosubmit"
@@ -57,6 +59,9 @@ type Preset struct {
 	// Unguarded names, when set, the agent whose CLI has no per-command allowlist or spend cap:
 	// Dispatch then refuses a brief from an untrusted author and a brief with its own budget.
 	Unguarded string
+	// ACP, when set, is the permission level of an agent that speaks ACP on stdio: the dispatcher
+	// sends the prompt over the protocol and fails the run when the turn does not end with end_turn.
+	ACP agent.Permission
 }
 
 // ClaudePreset is the `claude -p` preset. Its argv equals the TypeScript preset's.
@@ -79,7 +84,7 @@ var ClaudePlanPreset = Preset{
 // Config holds what the caller injects.
 type Config struct {
 	Worktrees     Worktrees
-	Presets       map[string]Preset // default: claude, claude-plan, codex and codex-plan
+	Presets       map[string]Preset // default: DefaultPresets()
 	Agent         string            // the preset a brief without an Agent runs on; default "claude"
 	Binary        string            // replaces argv[0] of the preset, for tests and wrappers
 	Environ       []string          // the parent environment; default os.Environ()
@@ -141,6 +146,11 @@ type process struct {
 	cfgDir string
 	guard  *untrusted.Guard
 	sink   *outSink // nil when nothing publishes output
+
+	// an ACP preset's protocol client: begin closes acpOut at EOF, acpErr is set before acpDone closes
+	acpOut  *io.PipeWriter
+	acpDone chan struct{}
+	acpErr  error
 }
 
 // Dispatcher implements api.Dispatcher over child processes.
@@ -209,7 +219,7 @@ func New(ctx context.Context, cfg Config) (*Dispatcher, error) {
 		return nil, errors.New("local: worktrees are required")
 	}
 	if cfg.Presets == nil {
-		cfg.Presets = map[string]Preset{"claude": ClaudePreset, "claude-plan": ClaudePlanPreset, "codex": CodexPreset, "codex-plan": CodexPlanPreset}
+		cfg.Presets = DefaultPresets()
 	}
 	if cfg.Agent == "" {
 		cfg.Agent = "claude"
@@ -346,13 +356,13 @@ func (d *Dispatcher) lookup(b api.Brief) (string, Preset, error) {
 	if b.Name != name {
 		return "", Preset{}, fmt.Errorf("local: brief is named %q, want %q", b.Name, name)
 	}
-	agent := b.Agent
-	if agent == "" {
-		agent = d.cfg.Agent
+	who := b.Agent
+	if who == "" {
+		who = d.cfg.Agent
 	}
-	preset, ok := d.cfg.Presets[agent]
+	preset, ok := d.cfg.Presets[who]
 	if !ok {
-		return "", Preset{}, fmt.Errorf("local: no preset named %q", agent)
+		return "", Preset{}, fmt.Errorf("local: no preset named %q", who)
 	}
 	return fmt.Sprintf("factory-%s-a%d", b.Ticket, b.Attempt), preset, nil
 }
@@ -375,7 +385,7 @@ func (d *Dispatcher) reserve(key string) (started time.Time, dup bool) {
 // launch prepares everything and starts the process: preset argv, worktree, untrusted guard,
 // sandbox env, command. It touches no Dispatcher state.
 func (d *Dispatcher) launch(ctx context.Context, b api.Brief, key string, preset Preset) (*process, error) {
-	argv, err := d.argv(b, preset)
+	argv, prompt, err := d.argv(b, preset)
 	if err != nil {
 		return nil, err
 	}
@@ -402,22 +412,53 @@ func (d *Dispatcher) launch(ctx context.Context, b api.Brief, key string, preset
 		}
 	}()
 	sink := d.sink(b.Ticket)
-	cmd, out, q, err := d.run0(runCtx, argv, dir, b.Branch, env, cfgDir, preset.Steer, sink)
+	cmd, out, q, in, err := d.run0(runCtx, argv, dir, b.Branch, env, cfgDir, preset, sink)
 	if err != nil {
 		cancel()
 		return nil, err
 	}
 	p := &process{cmd: cmd, cancel: cancel, done: make(chan struct{}), start: d.cfg.Now(), q: q}
 	p.out, p.runCtx, p.dir, p.cfgDir, p.guard, p.sink = out, runCtx, dir, cfgDir, guard, sink
+	if preset.ACP != "" {
+		p.driveACP(preset, in, prompt)
+	}
 	started = true
 	return p, nil
 }
 
-// argv is the preset's argv with the budget and the test binary applied.
-func (d *Dispatcher) argv(b api.Brief, preset Preset) ([]string, error) {
+// driveACP runs the turn over the protocol while begin reads the output: the read loop tees
+// stdout into the client, so the run's output, stuck check and caps see every line as before.
+func (p *process) driveACP(preset Preset, in io.WriteCloser, prompt string) {
+	pr, pw := io.Pipe()
+	p.out, p.acpOut, p.acpDone = struct {
+		io.Reader
+		io.Closer
+	}{io.TeeReader(p.out, pw), p.out}, pw, make(chan struct{})
+	a := agent.ACP{ID: preset.Unguarded}
+	req := agent.Request{Dir: p.dir, Prompt: prompt, Permission: preset.ACP}
+	go func() { // ends with the turn; finish cancels the run context if the agent died first
+		defer close(p.acpDone)
+		cwd, err := filepath.Abs(p.dir)
+		var res agent.Result
+		if err == nil {
+			res, err = a.Drive(p.runCtx, pr, in, cwd, req, func(agent.Event) {})
+		}
+		_ = in.Close() // the turn is over: an ACP agent exits when its stdin closes
+		if err == nil && res.StopReason != "end_turn" {
+			err = fmt.Errorf("agent %s: turn ended with stop reason %q", a.ID, res.StopReason)
+		}
+		if err != nil {
+			p.acpErr = err
+			p.cancel()
+		}
+	}()
+}
+
+// argv is the preset's argv with the budget and the test binary applied, and the run's prompt.
+func (d *Dispatcher) argv(b api.Brief, preset Preset) ([]string, string, error) {
 	budget := b.Budget.USD
 	if preset.Unguarded != "" && budget > 0 {
-		return nil, fmt.Errorf("local: %s has no spend cap, so it cannot run a brief with a budget of $%g; run it on claude", preset.Unguarded, budget)
+		return nil, "", fmt.Errorf("local: %s has no spend cap, so it cannot run a brief with a budget of $%g; run it on claude", preset.Unguarded, budget)
 	}
 	if budget <= 0 {
 		budget = defaultBudgetUSD
@@ -428,12 +469,12 @@ func (d *Dispatcher) argv(b api.Brief, preset Preset) ([]string, error) {
 	}
 	argv, err := preset.Argv(Run{Brief: b, Prompt: prompt, Stage: d.cfg.Stage, Budget: budget})
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	if d.cfg.Binary != "" {
 		argv[0] = d.cfg.Binary
 	}
-	return argv, nil
+	return argv, prompt, nil
 }
 
 // guard restricts the argv and snapshots the settings for a brief whose author lacks write access.
@@ -475,11 +516,11 @@ func (d *Dispatcher) sandboxEnv(preset Preset) (env []string, cfgDir string, err
 }
 
 // run0 builds and starts the process, wiring stdout, stderr to sink when set and, for a steering
-// preset, stdin.
-func (d *Dispatcher) run0(ctx context.Context, argv []string, dir, branch string, env []string, cfgDir string, steer bool, sink *outSink) (*exec.Cmd, io.ReadCloser, *input.Queue, error) {
+// preset, stdin. An ACP preset's stdin is returned for the protocol client.
+func (d *Dispatcher) run0(ctx context.Context, argv []string, dir, branch string, env []string, cfgDir string, preset Preset, sink *outSink) (*exec.Cmd, io.ReadCloser, *input.Queue, io.WriteCloser, error) {
 	cmd, err := d.command(ctx, argv, dir, branch, env, cfgDir)
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, nil, nil, nil, err
 	}
 	if sink != nil && cmd.Stderr == nil {
 		cmd.Stderr = streamWriter{sink, events.Stderr}
@@ -489,22 +530,28 @@ func (d *Dispatcher) run0(ctx context.Context, argv []string, dir, branch string
 	cmd.WaitDelay = 2 * time.Second
 	out, err := cmd.StdoutPipe()
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, nil, nil, nil, err
+	}
+	var acpIn io.WriteCloser
+	if preset.ACP != "" {
+		if acpIn, err = cmd.StdinPipe(); err != nil {
+			return nil, nil, nil, nil, err
+		}
 	}
 	var q *input.Queue
-	if steer {
+	if preset.Steer {
 		in, err := cmd.StdinPipe()
 		if err != nil {
-			return nil, nil, nil, err
+			return nil, nil, nil, nil, err
 		}
 		tail := &input.Tail{Max: 8 << 10}
 		out = io.NopCloser(io.TeeReader(out, tail))
 		q = &input.Queue{Out: in, Snapshot: tail.String, Window: 3, Every: time.Second, Clock: d.cfg.Clock}
 	}
 	if err := cmd.Start(); err != nil {
-		return nil, nil, nil, fmt.Errorf("local: start %s: %w", argv[0], err)
+		return nil, nil, nil, nil, fmt.Errorf("local: start %s: %w", argv[0], err)
 	}
-	return cmd, out, q, nil
+	return cmd, out, q, acpIn, nil
 }
 
 // begin reads the process's output until it exits, and ends the run.
@@ -552,6 +599,9 @@ func (p *process) begin(d *Dispatcher, b api.Brief, sess api.Session) {
 				}
 			}
 		}
+		if p.acpOut != nil {
+			_ = p.acpOut.Close() // the protocol client sees EOF
+		}
 		p.finish(d, b, breach, stuckErr, restoreErr, restore)
 	}()
 }
@@ -562,6 +612,13 @@ func (p *process) finish(d *Dispatcher, b api.Brief, breach autosubmit.Reason, s
 	cmd, cancel, dir, cfgDir, guard := p.cmd, p.cancel, p.dir, p.cfgDir, p.guard
 	capGuard := d.cfg.Autosubmit
 	p.err = exitErr(cmd.Wait(), cmd.ProcessState, stuckErr)
+	if p.acpDone != nil {
+		cancel() // the process is gone: a turn still waiting on it ends now
+		<-p.acpDone
+		if p.acpErr != nil && stuckErr == nil {
+			p.err = p.acpErr
+		}
+	}
 	_ = sandbox.KillGroup(cmd) // anything the agent left behind
 	if guard != nil {
 		restore()

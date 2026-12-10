@@ -93,6 +93,17 @@ var registry = []Agent{
 	ACP{ID: "cursor", Argv: []string{"cursor-agent", "acp"}},
 }
 
+// ACPs lists the registry's ACP agents in registry order.
+func ACPs() []ACP {
+	var out []ACP
+	for _, a := range registry {
+		if x, ok := a.(ACP); ok {
+			out = append(out, x)
+		}
+	}
+	return out
+}
+
 // Names lists the known agent names in registry order.
 func Names() []string {
 	out := make([]string, len(registry))
