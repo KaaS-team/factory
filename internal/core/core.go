@@ -167,7 +167,7 @@ func New(d Deps, cfg Config) (*Core, error) {
 		lastObs: map[api.TicketID]api.Observation{}, sessions: map[api.TicketID]api.Session{},
 		warned: map[api.TicketID]bool{}, parked: map[api.TicketID]bool{}, stages: map[api.TicketID]*stageRun{}, tickets: map[api.TicketID]api.Ticket{},
 		briefs: map[api.TicketID]api.Brief{},
-		asks: map[api.TicketID]bool{}, answered: map[api.TicketID]bool{},
+		asks:   map[api.TicketID]bool{}, answered: map[api.TicketID]bool{},
 	}
 	if d.Output != nil {
 		d.Output.Connect(c.publishOutput)

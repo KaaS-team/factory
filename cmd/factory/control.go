@@ -557,7 +557,6 @@ func buildDeps(c config.Config) (core.Deps, error) {
 // reads, so cost per accepted outcome counts runs by workflow and prompt variant.
 func endRun(ctx context.Context, r spend.RunEnd) error { return spend.EndRun(ctx, ".", nil, r) }
 
-
 // askStage answers factory:ask issues on the builder agent, read-only, in the repo the factory runs
 // in. Shadow mode writes nothing, so it answers none.
 func askStage(c config.Config) (core.Asker, error) {
