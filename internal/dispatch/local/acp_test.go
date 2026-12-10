@@ -41,7 +41,10 @@ func fakeACPServer(args []string, in io.Reader, out io.Writer) int {
 		case "initialize":
 			reply(m.ID, map[string]any{"protocolVersion": 1, "agentCapabilities": map[string]bool{}})
 		case "session/new":
-			if wd, _ := os.Getwd(); m.Params.Cwd != wd {
+			// Compare resolved paths: on macOS the temp dir is a symlink (/var to /private/var).
+			wd, _ := os.Getwd()
+			got, _ := filepath.EvalSymlinks(m.Params.Cwd)
+			if want, _ := filepath.EvalSymlinks(wd); got != want {
 				return 4 // the client must name the directory the agent runs in
 			}
 			reply(m.ID, map[string]string{"sessionId": "s-1"})
