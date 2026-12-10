@@ -504,7 +504,7 @@ func buildDeps(c config.Config) (core.Deps, error) {
 	if err != nil {
 		return core.Deps{}, err
 	}
-	disp = shadow.Wrap(disp, c, shadow.NewFileWriter(shadow.DefaultPath))
+	disp = shadow.Wrap(disp, c, shadow.NewFileWriter(shadow.DefaultPath), shadow.WithTracker(trk))
 	disp = intake.RequireSpecApproval(disp, trk, c.SpecApproval)
 	st, err := openStore()
 	if err != nil {
