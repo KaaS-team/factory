@@ -63,6 +63,10 @@ func breach(sp spec, orgVal, lower any) string {
 		if slices.Index(risks, lower.(string)) > slices.Index(risks, orgVal.(string)) {
 			return fmt.Sprintf("sets %v, riskier than the ceiling", lower)
 		}
+	case ceilMode:
+		if slices.Index(ShadowModes(), lower.(string)) > slices.Index(ShadowModes(), orgVal.(string)) {
+			return fmt.Sprintf("sets %v, above the ceiling", lower)
+		}
 	case ceilFalse:
 		if orgVal == false && lower == true {
 			return "turns on what the org turned off"

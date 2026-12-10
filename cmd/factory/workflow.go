@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/KaaS-team/factory/internal/api"
 	"github.com/KaaS-team/factory/internal/config"
@@ -74,6 +75,34 @@ func loadWorkflow(root, name string) (*graph.Graph, error) {
 		return nil, fmt.Errorf("%s: %w", p, err)
 	}
 	return g, nil
+}
+
+// checkShadowModes refuses an off or observe entry that names no workflow in root: the mode is matched
+// against the loaded workflow's name, so such an entry would leave the workflow it meant running for real.
+func checkShadowModes(root string, modes map[string]string) error {
+	if len(modes) == 0 {
+		return nil
+	}
+	def, err := graph.LoadDefault(root)
+	if err != nil {
+		return err
+	}
+	names := []string{def.Name}
+	files, _ := filepath.Glob(filepath.Join(root, ".factory", "workflows", "*"))
+	for _, p := range files {
+		base := strings.TrimSuffix(filepath.Base(p), filepath.Ext(p))
+		if wf, _, variant := strings.Cut(base, "@"); variant {
+			names = append(names, wf)
+		} else if g, err := graph.Load(p); err == nil {
+			names = append(names, g.Name)
+		}
+	}
+	for _, wf := range slices.Sorted(maps.Keys(modes)) {
+		if modes[wf] != config.ShadowOn && !slices.Contains(names, wf) {
+			return fmt.Errorf("shadow_modes.%s names no workflow here, so it would hold nothing back; workflows: %s", wf, strings.Join(slices.Compact(slices.Sorted(slices.Values(names))), ", "))
+		}
+	}
+	return nil
 }
 
 // stagesFor is how the run loop walks workflows in the working directory. The tutor picks tiers only when

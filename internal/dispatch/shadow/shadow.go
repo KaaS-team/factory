@@ -7,6 +7,7 @@ package shadow
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"sync"
@@ -204,10 +205,79 @@ func (d *dispatcher) record(a Action, s api.Session, msg string) error {
 	return nil
 }
 
-// Wrap returns the shadow dispatcher over d, recording to w, when cfg.Shadow is on, and d itself otherwise.
+// Wrap returns d routed per workflow under cfg.ShadowMode: a brief whose workflow observes goes to
+// the shadow dispatcher over d, recording to w, one whose workflow is off is refused, and one whose
+// workflow is on reaches d. When no workflow can observe or be off, Wrap returns d itself. The legacy
+// `shadow: true` with no workflow off returns the shadow
+// dispatcher whole, so its name and records stay as they were before per-workflow modes.
 func Wrap(d api.Dispatcher, cfg config.Config, w Writer, opts ...Option) api.Dispatcher {
-	if !cfg.Shadow {
+	if cfg.Shadow && !anyOff(cfg.ShadowModes) {
+		return New(d, w, opts...)
+	}
+	if !cfg.Shadow && !anyNotOn(cfg.ShadowModes) {
 		return d
 	}
-	return New(d, w, opts...)
+	return &perWorkflow{on: d, observe: New(d, w, opts...), mode: cfg.ShadowMode}
+}
+
+func anyOff(modes map[string]string) bool {
+	for _, m := range modes {
+		if m == config.ShadowOff {
+			return true
+		}
+	}
+	return false
+}
+
+func anyNotOn(modes map[string]string) bool {
+	for _, m := range modes {
+		if m != config.ShadowOn {
+			return true
+		}
+	}
+	return false
+}
+
+// ErrWorkflowOff is returned by Dispatch for a brief whose workflow's shadow mode is off.
+var ErrWorkflowOff = errors.New("shadow mode is off for this workflow")
+
+// perWorkflow picks the dispatcher for each brief from its workflow's shadow mode. A session keeps
+// the dispatcher that started it: a shadow session (Dispatcher "shadow:...") is steered and cancelled
+// by the shadow dispatcher, any other by the real one.
+type perWorkflow struct {
+	on, observe api.Dispatcher
+	mode        func(workflow string) string
+}
+
+func (p *perWorkflow) Name() string   { return p.on.Name() }
+func (p *perWorkflow) Caps() api.Caps { return p.on.Caps() }
+
+func (p *perWorkflow) Dispatch(ctx context.Context, b api.Brief) (api.Session, error) {
+	switch m := p.mode(b.Workflow); m {
+	case config.ShadowOn:
+		return p.on.Dispatch(ctx, b)
+	case config.ShadowObserve:
+		return p.observe.Dispatch(ctx, b)
+	default:
+		return api.Session{}, fmt.Errorf("dispatch %s (workflow %q): %w", b.Ticket, b.Workflow, ErrWorkflowOff)
+	}
+}
+
+func (p *perWorkflow) of(s api.Session) api.Dispatcher {
+	if s.Dispatcher == p.observe.Name() {
+		return p.observe
+	}
+	return p.on
+}
+
+func (p *perWorkflow) Steer(ctx context.Context, s api.Session, message string) error {
+	return p.of(s).Steer(ctx, s, message)
+}
+
+func (p *perWorkflow) Cancel(ctx context.Context, s api.Session) error {
+	return p.of(s).Cancel(ctx, s)
+}
+
+func (p *perWorkflow) Usage(ctx context.Context, s api.Session) (api.Usage, error) {
+	return p.of(s).Usage(ctx, s)
 }

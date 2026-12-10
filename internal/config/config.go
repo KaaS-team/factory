@@ -123,6 +123,7 @@ type Config struct {
 	AutoMergeMaxRisk       string            `key:"auto_merge_max_risk"`
 	RequesterCannotApprove bool              `key:"requester_cannot_approve"`
 	Shadow                 bool              `key:"shadow"`
+	ShadowModes            map[string]string `key:"shadow_modes"`
 	Sandbox                bool              `key:"sandbox"`
 	SandboxRuntime         string            `key:"sandbox_runtime"`
 	RouteBySize            bool              `key:"route_by_size"`
