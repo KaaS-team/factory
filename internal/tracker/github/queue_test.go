@@ -181,3 +181,18 @@ func TestCommentsRejectsBadID(t *testing.T) {
 		t.Fatal("want an error for a non-numeric id")
 	}
 }
+
+// The spec approval gate records who approved: the actor of the newest "labeled" event for the label.
+func TestLabeledByIsTheLastActorToAddTheLabel(t *testing.T) {
+	f := newFake(t)
+	f.routes["GET /repos/o/r/issues/9/timeline"] = func(w http.ResponseWriter, _ *http.Request) {
+		ev := func(who, label string) map[string]any {
+			return map[string]any{"event": "labeled", "actor": map[string]any{"login": who}, "label": map[string]any{"name": label}}
+		}
+		jsonOut(w, []map[string]any{ev("bob", "spec-approved"), ev("carol", "bug"), ev("alice", "spec-approved")})
+	}
+	who, err := f.tracker(t).LabeledBy(context.Background(), "9", "spec-approved")
+	if err != nil || who != "alice" {
+		t.Fatalf("LabeledBy = %q, %v; want alice", who, err)
+	}
+}
