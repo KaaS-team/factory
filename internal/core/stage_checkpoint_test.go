@@ -36,7 +36,7 @@ func daemon(t *testing.T, cp Checkpointer, observed ...api.Observation) (*Core, 
 		r.obs.Set(o)
 	}
 	c, err := New(Deps{Tracker: r.tr, Dispatcher: briefDisp{r.disp, briefs}, Observer: r.obs, Store: r.st, Meter: r.m, Queue: r.mq, Clock: r.clk,
-		Stages:  &Stages{Graph: func(string) (*graph.Graph, error) { return g, nil }, Checkpoints: cp},
+		Stages:  &Stages{Graph: func(string, api.TicketID) (*graph.Graph, error) { return g, nil }, Checkpoints: cp},
 		OnError: func(err error) { t.Errorf("loop error: %v", err) }},
 		Config{Reconcile: reconcile.Config{Tick: 30 * time.Second}})
 	if err != nil {

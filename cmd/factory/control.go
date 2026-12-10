@@ -544,8 +544,13 @@ func buildDeps(c config.Config) (core.Deps, error) {
 		Tracker: trk, Dispatcher: recorded{disp, st, prices, &sessionModels{}}, Observer: obs, Store: st,
 		Meter: meter.New(meter.Budgets{Node: b(c.Budgets.Node), Ticket: b(c.Budgets.Ticket), TeamDay: b(c.Budgets.TeamDay)}, time.Now),
 		Queue: queue, Clock: core.RealClock{}, Log: steps, Output: relay, Diffs: diffs,
+		EndRun: endRun,
 	}, nil
 }
+
+// endRun writes a finished run's line to the ledger in the working directory, the one `factory metrics`
+// reads, so cost per accepted outcome counts runs by workflow and prompt variant.
+func endRun(ctx context.Context, r spend.RunEnd) error { return spend.EndRun(ctx, ".", nil, r) }
 
 // latestObservation observes a ticket's newest recorded attempt.
 func latestObservation(obs api.Observer, st *store.Store) func(context.Context, api.TicketID) (api.Observation, error) {

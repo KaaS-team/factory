@@ -16,8 +16,9 @@ import (
 // Stages makes the loop run each ticket through a workflow graph, one session per node.
 // Without it a ticket is one session, as before.
 type Stages struct {
-	// Graph loads the workflow a ticket names; "" asks for the default.
-	Graph func(name string) (*graph.Graph, error)
+	// Graph loads the workflow ticket id names; "" asks for the default. When the workflow has prompt
+	// variants it loads the one picked for id and sets the graph's Variant.
+	Graph func(name string, id api.TicketID) (*graph.Graph, error)
 	// Policy picks the tier of a node that does not pin one. A zero Policy leaves the tier empty.
 	Policy tutor.Policy
 	// Checkpoints, when set, saves each ticket's place in its graph after every step, so a restart
@@ -58,7 +59,7 @@ func (c *Core) stageOf(ctx context.Context, id api.TicketID, workflow string) (*
 		}
 		delete(c.stages, id) // the checkpoint disagrees with the thread: the thread wins
 	}
-	g, err := c.d.Stages.Graph(workflow)
+	g, err := c.d.Stages.Graph(workflow, id)
 	if err != nil {
 		return nil, err
 	}
@@ -118,7 +119,7 @@ func (c *Core) stageBrief(ctx context.Context, b api.Brief) (api.Brief, error) {
 	st.tier = c.tierFor(st, n)
 	b.Attempt += st.base
 	b.Branch = fmt.Sprintf("factory/%s-a%d", b.Ticket, b.Attempt)
-	b.Workflow, b.Node, b.Model = st.g.Name, n.ID, st.tier
+	b.Workflow, b.Variant, b.Node, b.Model = st.g.Name, st.g.Variant, n.ID, st.tier
 	if n.Budget > 0 {
 		b.Budget.Tokens = int64(n.Budget)
 	}
