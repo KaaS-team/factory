@@ -33,29 +33,44 @@ func stageAll(ctx context.Context, dir string) error {
 	return gitx.StageAll(ctx, func(ctx context.Context, args ...string) (string, error) { return git(ctx, dir, nil, args...) })
 }
 
-// worktree is a disposable checkout of repo at HEAD with the repo's uncommitted state committed on top.
-type worktree struct {
+// Worktree is a disposable checkout of a repo.
+type Worktree struct {
 	repo, dir string
+}
+
+// Dir is the worktree's directory.
+func (w *Worktree) Dir() string { return w.dir }
+
+// Detached creates a detached worktree of repo at ref in a new temp directory, with nothing else
+// applied, so what a session writes there never reaches repo's own checkout. Remove deletes it.
+func Detached(ctx context.Context, repo, ref string) (*Worktree, error) {
+	dir, err := os.MkdirTemp("", "factory-review-")
+	if err != nil {
+		return nil, err
+	}
+	w := &Worktree{repo: repo, dir: dir}
+	if _, err := git(ctx, repo, nil, "worktree", "add", "--detach", dir, ref); err != nil {
+		w.Remove()
+		return nil, err
+	}
+	return w, nil
 }
 
 // addWorktree creates a detached worktree at HEAD, applies staged and unstaged changes, copies
 // untracked files, and commits that state so a later diff holds only what the agent changed.
 // On any error it removes what it made.
-func addWorktree(ctx context.Context, repo string) (w *worktree, err error) {
-	dir, err := os.MkdirTemp("", "factory-review-")
+func addWorktree(ctx context.Context, repo string) (w *Worktree, err error) {
+	w, err = Detached(ctx, repo, "HEAD")
 	if err != nil {
 		return nil, err
 	}
-	w = &worktree{repo: repo, dir: dir}
+	dir := w.dir
 	defer func() {
 		if err != nil {
-			w.remove()
+			w.Remove()
 			w = nil
 		}
 	}()
-	if _, err = git(ctx, repo, nil, "worktree", "add", "--detach", dir, "HEAD"); err != nil {
-		return nil, err
-	}
 	diff, err := git(ctx, repo, nil, "diff", "HEAD", "--binary")
 	if err != nil {
 		return nil, err
@@ -111,16 +126,16 @@ func copyFile(src, dst string) error {
 }
 
 // patch returns the diff of everything the agent changed since the seeded commit, new files included.
-func (w *worktree) patch(ctx context.Context) (string, error) {
+func (w *Worktree) patch(ctx context.Context) (string, error) {
 	if err := stageAll(ctx, w.dir); err != nil {
 		return "", err
 	}
 	return git(ctx, w.dir, nil, "diff", "--cached", "--binary")
 }
 
-// remove deletes the worktree. It ignores cancellation so a timed-out or crashed run still cleans up,
+// Remove deletes the worktree. It ignores cancellation so a timed-out or crashed run still cleans up,
 // and falls back to removing the directory and pruning the repo's worktree list.
-func (w *worktree) remove() {
+func (w *Worktree) Remove() {
 	ctx := context.WithoutCancel(context.Background())
 	if _, err := git(ctx, w.repo, nil, "worktree", "remove", "--force", w.dir); err != nil {
 		_ = os.RemoveAll(w.dir)

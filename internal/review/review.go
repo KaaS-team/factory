@@ -99,7 +99,7 @@ func (r Runner) runOne(ctx context.Context, c Check) (res Result) {
 		res.Output = err.Error()
 		return res
 	}
-	defer w.remove() // runs on a panic in the agent too
+	defer w.Remove() // runs on a panic in the agent too
 
 	prompt, err := r.prompt(ctx, w, c)
 	if err != nil {
@@ -135,7 +135,7 @@ func (r Runner) runOne(ctx context.Context, c Check) (res Result) {
 
 // station parses cited findings out of the agent's output and filters them. Output with no findings
 // array is a plain verdict, so a parse failure is not an error.
-func (r Runner) station(ctx context.Context, w *worktree, prompt string, res *Result) {
+func (r Runner) station(ctx context.Context, w *Worktree, prompt string, res *Result) {
 	base := r.Base
 	if base == "" {
 		base = "HEAD~1"
@@ -204,7 +204,7 @@ func (a agentReviewer) Review(ctx context.Context, _ string) ([]Finding, error) 
 
 // prompt builds the diff-only prompt: the check's rules, the changed files, the diff cut at the cap,
 // and the four scope rules.
-func (r Runner) prompt(ctx context.Context, w *worktree, c Check) (string, error) {
+func (r Runner) prompt(ctx context.Context, w *Worktree, c Check) (string, error) {
 	base := r.Base
 	if base == "" {
 		base = "HEAD~1" // the seeded commit's parent: the uncommitted changes

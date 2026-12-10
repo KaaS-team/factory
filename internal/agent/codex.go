@@ -81,6 +81,7 @@ func (c Codex) Run(ctx context.Context, req Request, emit func(Event)) (Result, 
 	argv := CodexArgv(req.Resume, req.Permission)
 	cmd := exec.CommandContext(ctx, c.Binary(), argv[1:]...)
 	cmd.Dir = req.Dir
+	cmd.Env = req.Env
 	cmd.Stdin = strings.NewReader(req.Prompt)
 	out, err := cmd.StdoutPipe()
 	if err != nil {

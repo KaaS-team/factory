@@ -4,14 +4,17 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
 	"regexp"
 	"strings"
 
 	"github.com/KaaS-team/factory/internal/agent"
 	"github.com/KaaS-team/factory/internal/api"
+	"github.com/KaaS-team/factory/internal/dispatch/local"
 	"github.com/KaaS-team/factory/internal/observe"
 	"github.com/KaaS-team/factory/internal/redact"
+	"github.com/KaaS-team/factory/internal/review"
 	"github.com/KaaS-team/factory/internal/tracker/sanitize"
 )
 
@@ -94,24 +97,38 @@ func (c *Core) askPass(ctx context.Context) {
 	}
 }
 
-// AgentAsker runs the ask stage as one session of a coding agent at the read permission level in Dir,
-// and refuses the answer when the session changed the checkout anyway.
+// AgentAsker runs the ask stage as one session of a coding agent at the read permission level, in a
+// throwaway detached worktree of Ref in the repo at Dir and with a scrubbed environment. It refuses
+// the answer when the session changed the worktree anyway.
 type AgentAsker struct {
 	Agent agent.Agent
 	Dir   string
+	Ref   string // the commit the agent reads; HEAD when empty
 }
 
 // Answer runs the question and returns the agent's final message.
 func (a AgentAsker) Answer(ctx context.Context, t api.Ticket) (string, error) {
-	before, err := treeState(ctx, a.Dir)
+	ref := a.Ref
+	if ref == "" {
+		ref = "HEAD"
+	}
+	// Ticket text is untrusted, so the agent never runs in the live checkout: a file it writes lands
+	// in a worktree that is deleted on return.
+	w, err := review.Detached(ctx, a.Dir, ref)
+	if err != nil {
+		return "", fmt.Errorf("ask: make the read-only worktree: %w", err)
+	}
+	defer w.Remove()
+	dir := w.Dir()
+	before, err := treeState(ctx, dir)
 	if err != nil {
 		return "", err
 	}
-	res, err := a.Agent.Run(ctx, agent.Request{Dir: a.Dir, Prompt: askPrompt(t), Permission: agent.PermRead}, func(agent.Event) {})
+	res, err := a.Agent.Run(ctx, agent.Request{Dir: dir, Prompt: askPrompt(t), Permission: agent.PermRead, Env: askEnv(os.Environ())}, func(agent.Event) {})
 	if err != nil {
 		return "", err
 	}
-	after, err := treeState(ctx, a.Dir)
+	after, err := treeState(ctx, dir)
 	if err != nil {
 		return "", err
 	}
@@ -124,6 +141,19 @@ func (a AgentAsker) Answer(ctx context.Context, t api.Ticket) (string, error) {
 		return "", errors.New("the answer held a credential")
 	}
 	return res.Text, nil
+}
+
+// askEnv is the agent session's allow-listed environment (path, home, locale, proxy and the agent's
+// own login) with no provider, tracker or other token. The ask stage never pushes, so it also drops
+// SSH_AUTH_SOCK.
+func askEnv(parent []string) []string {
+	var out []string
+	for _, kv := range local.ChildEnv(parent, nil) {
+		if !strings.HasPrefix(kv, "SSH_AUTH_SOCK=") {
+			out = append(out, kv)
+		}
+	}
+	return out
 }
 
 // treeState is the checkout's HEAD plus every changed or untracked file, so any write shows.
