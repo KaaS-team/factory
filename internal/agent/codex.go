@@ -112,7 +112,8 @@ func (c Codex) Run(ctx context.Context, req Request, emit func(Event)) (Result, 
 				emit(Event{EventText, l.Item.Text})
 			}
 		case "turn.completed":
-			res.StopReason = "end_turn"
+			// Codex also sends "error" for failures it retries, so a finished turn drops them.
+			res.StopReason, failure = "end_turn", ""
 		case "turn.failed":
 			res.StopReason, failure = "failed", l.Error.Message
 		case "error":
