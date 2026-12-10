@@ -66,3 +66,11 @@ type Positioner interface {
 	SavePosition(ctx context.Context, id api.TicketID, p Position) error
 	LoadPosition(ctx context.Context, id api.TicketID) (Position, bool, error)
 }
+
+// AskTracker is the optional Tracker read and write of ask tickets: questions answered by one
+// read-only stage in a comment, then closed, with no branch or pull request. Asks lists the open
+// ones; Close closes one as completed.
+type AskTracker interface {
+	Asks(ctx context.Context) ([]api.Ticket, error)
+	Close(ctx context.Context, id api.TicketID) error
+}
