@@ -26,6 +26,8 @@ const (
 	LabelFailed           = "factory:failed"
 	LabelMonitor          = "factory:monitor"
 	LabelLedger           = "factory:ledger"
+	// LabelAsk marks a question: one read-only stage answers it in a comment and closes it.
+	LabelAsk = "factory:ask"
 )
 
 // ownedLabels are the lifecycle labels the tracker may add and remove: the

@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/KaaS-team/factory/internal/agent"
 	"github.com/KaaS-team/factory/internal/api"
 	"github.com/KaaS-team/factory/internal/config"
 	"github.com/KaaS-team/factory/internal/core"
@@ -540,11 +541,32 @@ func buildDeps(c config.Config) (core.Deps, error) {
 	if err != nil {
 		return core.Deps{}, fmt.Errorf("load the price catalog: %w", err)
 	}
+	ask, err := askStage(c)
+	if err != nil {
+		return core.Deps{}, err
+	}
 	return core.Deps{
 		Tracker: trk, Dispatcher: recorded{disp, st, prices, &sessionModels{}}, Observer: obs, Store: st,
 		Meter: meter.New(meter.Budgets{Node: b(c.Budgets.Node), Ticket: b(c.Budgets.Ticket), TeamDay: b(c.Budgets.TeamDay)}, time.Now),
-		Queue: queue, Clock: core.RealClock{}, Log: steps, Output: relay, Diffs: diffs,
+		Queue: queue, Clock: core.RealClock{}, Log: steps, Output: relay, Diffs: diffs, Ask: ask,
 	}, nil
+}
+
+// askStage answers factory:ask issues on the builder agent, read-only, in the repo the factory runs
+// in. Shadow mode writes nothing, so it answers none.
+func askStage(c config.Config) (core.Asker, error) {
+	if c.Shadow {
+		return nil, nil
+	}
+	a, ok := agent.Lookup(builderAgent(c.Agents))
+	if !ok {
+		return nil, nil
+	}
+	dir, err := os.Getwd()
+	if err != nil {
+		return nil, err
+	}
+	return core.AgentAsker{Agent: a, Dir: dir}, nil
 }
 
 // latestObservation observes a ticket's newest recorded attempt.

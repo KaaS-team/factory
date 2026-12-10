@@ -110,6 +110,23 @@ func (t *Tracker) Parked(ctx context.Context) ([]api.Ticket, error) {
 	return t.labeled(ctx, LabelNeedsHuman)
 }
 
+// Asks lists the open issues that carry the factory:ask label, oldest first (observe.AskTracker).
+func (t *Tracker) Asks(ctx context.Context) ([]api.Ticket, error) { return t.labeled(ctx, LabelAsk) }
+
+// Close closes the issue as completed (observe.AskTracker).
+func (t *Tracker) Close(ctx context.Context, id api.TicketID) (err error) {
+	defer audit.Done(ctx, "tracker.close", string(id), string(id), &err)
+	n, err := number(id)
+	if err != nil {
+		return err
+	}
+	state, reason := "closed", "completed"
+	if _, _, err := t.client.Issues.Edit(ctx, t.owner, t.repo, n, &gogithub.IssueRequest{State: &state, StateReason: &reason}); err != nil {
+		return fmt.Errorf("github tracker: close %d: %w", n, err)
+	}
+	return nil
+}
+
 func (t *Tracker) labeled(ctx context.Context, label string) ([]api.Ticket, error) {
 	opts := &gogithub.IssueListByRepoOptions{
 		State: "open", Labels: []string{label}, Sort: "created", Direction: "asc",
