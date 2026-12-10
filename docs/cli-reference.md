@@ -84,6 +84,20 @@ Print audit records from the last --since, as jsonl or csv
 | `--format` | string | `jsonl` | jsonl or csv |
 | `--since` | string | `7d` | how far back to read, such as 7d or 12h |
 
+## factory best-of
+
+`factory best-of <ticket> [flags]`
+
+Run one ready ticket on N agents and keep the branch whose gate is green with the smallest diff
+
+| Flag | Type | Default | Description |
+|---|---|---|---|
+| `--agent` | stringSlice | `[claude]` | agents the attempts run on, in turn (repeat or comma-separate) |
+| `--base` | string | `HEAD` | ref every attempt starts from |
+| `--gate` | string | `if [ -x .factory/gates.sh ]; then .factory/gates.sh; else gates.sh; fi` | gate command run in each worktree; only a GREEN FACTORY_GATES line passes |
+| `--gate-timeout` | duration | `30m0s` | limit per gate run |
+| `--n` | int | `2` | number of attempts |
+
 ## factory board
 
 `factory board [flags]`
