@@ -31,7 +31,7 @@ type rec struct {
 }
 
 // fakeAPI is a stateful stand-in for the routines API. The wire shapes are
-// the ones this package assumes; they are not confirmed against the live API.
+// the ones this package assumes; only the replies pinned in TestLiveFixtures are confirmed.
 type fakeAPI struct {
 	mu       sync.Mutex
 	reqs     []rec
