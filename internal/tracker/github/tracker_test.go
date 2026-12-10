@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/KaaS-team/factory/internal/api"
 	gh "github.com/KaaS-team/factory/internal/tracker/github"
@@ -328,5 +329,40 @@ func TestActivePropagatesAPIError(t *testing.T) {
 	f.serve(t, "GET /repos/o/r/issues", "not_found.json", http.StatusNotFound)
 	if _, err := f.tracker(t).Active(context.Background()); err == nil {
 		t.Fatal("want an error from a 404")
+	}
+}
+
+// Outcome reads what a person did with the issue from its state, state reason and closer.
+func TestOutcome(t *testing.T) {
+	f := newFake(t)
+	f.serve(t, "GET /repos/o/r/issues/7", "issue_7.json", http.StatusOK)
+	f.serve(t, "GET /repos/o/r/issues/99", "not_found.json", http.StatusNotFound)
+	closed := func(reason string) func(http.ResponseWriter, *http.Request) {
+		return func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = fmt.Fprintf(w, `{"number": 1, "title": "x", "state": "closed", "state_reason": %q, "closed_at": "2026-12-02T16:30:00Z", "closed_by": {"login": "dana"}}`, reason)
+		}
+	}
+	f.routes["GET /repos/o/r/issues/10"] = closed("completed")
+	f.routes["GET /repos/o/r/issues/11"] = closed("not_planned")
+	f.routes["GET /repos/o/r/issues/12"] = closed("")
+	tr := f.tracker(t)
+	at := time.Date(2026, 12, 2, 16, 30, 0, 0, time.UTC)
+	for id, want := range map[api.TicketID]api.HumanOutcome{
+		"7":  {State: api.OutcomeOpen},
+		"10": {State: api.OutcomeCompleted, By: "dana", At: at},
+		"11": {State: api.OutcomeNotPlanned, By: "dana", At: at},
+		"12": {State: api.OutcomeClosed, By: "dana", At: at},
+	} {
+		got, err := tr.Outcome(context.Background(), id)
+		if err != nil || got != want {
+			t.Errorf("Outcome(%s) = %+v, %v; want %+v", id, got, err, want)
+		}
+	}
+	if _, err := tr.Outcome(context.Background(), "99"); err == nil {
+		t.Error("want an error for a missing issue")
+	}
+	if _, err := tr.Outcome(context.Background(), "abc"); err == nil {
+		t.Error("want an error for a bad id")
 	}
 }

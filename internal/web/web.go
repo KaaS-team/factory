@@ -121,6 +121,8 @@ func (s *server) routes() []route {
 		pub("POST /signout", http.HandlerFunc(s.signout)),
 		auth("GET /{$}", s.board),
 		auth("GET /attention", s.inbox),
+		auth("GET /observe", s.observe),
+		auth("GET /api/observe", s.observeAPI),
 		auth("POST /attention/{item}", s.resolve),
 		auth("GET /runs/{id}", s.run),
 		auth("GET /runs/{id}/events", s.runEvents),
@@ -200,8 +202,8 @@ func (s *server) can(ctx context.Context, p contract.Principal, a contract.Actio
 	return a == contract.ActionRunRead || s.opts.AllowActions
 }
 
-// wrap authenticates every non-public route. A page sends a person to /signin; a stream or a
-// form post answers 401.
+// wrap authenticates every non-public route. A page sends a person to /signin; a stream, a form
+// post or an /api/ read answers 401, the last in the JSON error envelope.
 func (s *server) wrap(rt route) http.Handler {
 	if rt.public {
 		return rt.handler
@@ -209,6 +211,10 @@ func (s *server) wrap(rt route) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p, err := s.authenticate(r)
 		if err != nil {
+			if strings.HasPrefix(r.URL.Path, "/api/") {
+				apiError(w, http.StatusUnauthorized, "unauthenticated", "sign in required")
+				return
+			}
 			if r.Method == http.MethodGet && !strings.HasSuffix(r.URL.Path, "/events") {
 				http.Redirect(w, r, "/signin?next="+url.QueryEscape(r.URL.RequestURI()), http.StatusSeeOther)
 				return
