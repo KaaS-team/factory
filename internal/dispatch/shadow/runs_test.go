@@ -2,8 +2,11 @@ package shadow_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -70,4 +73,32 @@ func TestReadRunsWithoutALogIsEmpty(t *testing.T) {
 	if err != nil || len(runs) != 0 {
 		t.Errorf("runs %v, err %v", runs, err)
 	}
+}
+
+// A log with more tickets than MaxRuns returns the newest MaxRuns and reads the tracker only for them.
+func TestRunsCapAtMaxRuns(t *testing.T) {
+	var log strings.Builder
+	start := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	for i := range shadow.MaxRuns + 5 {
+		b, _ := json.Marshal(shadow.Record{Time: start.Add(time.Duration(i) * time.Minute), Action: shadow.ActionDispatch, Ticket: api.TicketID(strconv.Itoa(i)), Attempt: 1})
+		log.Write(append(b, '\n'))
+	}
+	trk := &countingTracker{Tracker: porttest.NewTracker()}
+	runs, err := shadow.Runs(context.Background(), strings.NewReader(log.String()), trk)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(runs) != shadow.MaxRuns || runs[0].Ticket != api.TicketID(strconv.Itoa(shadow.MaxRuns+4)) || trk.gets != shadow.MaxRuns {
+		t.Errorf("runs %d, newest %s, tracker reads %d", len(runs), runs[0].Ticket, trk.gets)
+	}
+}
+
+type countingTracker struct {
+	*porttest.Tracker
+	gets int
+}
+
+func (c *countingTracker) Get(ctx context.Context, id api.TicketID) (api.Ticket, error) {
+	c.gets++
+	return c.Tracker.Get(ctx, id)
 }
