@@ -306,8 +306,12 @@ func dispatch(ctx context.Context, d Deps, s *State, a Action, now time.Time, cf
 	name, err := brief.Name(t.ID, a.Attempt)
 	var sess api.Session
 	var text string
+	var comments []string
 	if err == nil {
-		if text, err = brief.Text(t.Title, t.Body); errors.Is(err, plan.ErrNoAcceptance) {
+		comments, err = brief.Comments(ctx, d.Tracker, t.ID)
+	}
+	if err == nil {
+		if text, err = brief.Text(t.Title, t.Body, comments); errors.Is(err, plan.ErrNoAcceptance) {
 			d.report(err) // a retry cannot add acceptance lines: escalate now
 			escalate(ctx, d, s, a.ID, err.Error(), now)
 			return

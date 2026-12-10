@@ -3,6 +3,7 @@
 package brief
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"regexp"
@@ -65,13 +66,36 @@ func Prompt(name string) string {
 	return fmt.Sprintf("Run `git fetch origin cloud-briefs && git show origin/cloud-briefs:%s`, then follow that brief exactly.", name)
 }
 
+// FollowupPrefix opens a message queued in a ticket's thread for its next attempt (core.QueueFollowup).
+const FollowupPrefix = "Follow-up: "
+
+// Comments returns the comments t's own login wrote on id, oldest first, through api.OwnComments.
+// A tracker without that read has none, so its briefs carry no follow-ups.
+func Comments(ctx context.Context, t api.Tracker, id api.TicketID) ([]string, error) {
+	o, ok := t.(api.OwnComments)
+	if !ok {
+		return nil, nil
+	}
+	return o.OwnComments(ctx, id)
+}
+
 // Text is the build prompt for a ticket: the goal checklist and deviation checkpoints first, then
-// the title and body, all sanitised. It returns plan.ErrNoAcceptance for a body with no acceptance
-// lines. core and reconcile both build their briefs here.
-func Text(title, body string) (string, error) {
+// the title and body, then every comment that starts with FollowupPrefix, oldest first, all
+// sanitised. It returns plan.ErrNoAcceptance for a body with no acceptance lines. core and
+// reconcile both build their briefs here.
+func Text(title, body string, comments []string) (string, error) {
 	p, err := plan.BuildPrompt(title, body)
 	if err != nil {
 		return "", err
+	}
+	var fs []string
+	for _, c := range comments {
+		if m, ok := strings.CutPrefix(c, FollowupPrefix); ok && strings.TrimSpace(m) != "" {
+			fs = append(fs, "- "+strings.ReplaceAll(strings.TrimSpace(m), "\n", "\n  "))
+		}
+	}
+	if len(fs) > 0 {
+		p = strings.TrimRight(p, "\n") + "\n\n## Follow-ups\n\nThe operator sent these after the ticket was written, oldest first. Where one disagrees with the ticket, the later message wins.\n\n" + strings.Join(fs, "\n") + "\n"
 	}
 	return sanitize.Prompt(p), nil
 }

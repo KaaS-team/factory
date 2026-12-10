@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -72,6 +73,11 @@ func (c *fakeClock) advance(d time.Duration) {
 
 // listTracker lists every unfinished ticket as Ready and as Active, like a real tracker's in-progress query.
 type listTracker struct{ *porttest.Tracker }
+
+// OwnComments is api.OwnComments: every comment in the fake was posted through Comment, so all are its own.
+func (l listTracker) OwnComments(_ context.Context, id api.TicketID) ([]string, error) {
+	return slices.Clone(l.Comments[id]), nil
+}
 
 func (l listTracker) unfinished(phases ...api.Phase) []api.Ticket {
 	var out []api.Ticket
@@ -675,6 +681,61 @@ func TestSteerWithoutSessionQueuesFollowup(t *testing.T) {
 	last := evs[len(evs)-1]
 	if last.Kind != KindSteered || last.Data["queued"] != true {
 		t.Fatalf("last event = %+v", last)
+	}
+}
+
+// briefs is a dispatcher that keeps the text of every brief it is handed.
+type briefs struct {
+	api.Dispatcher
+	texts []string
+}
+
+func (b *briefs) Dispatch(ctx context.Context, x api.Brief) (api.Session, error) {
+	b.texts = append(b.texts, x.Text)
+	return b.Dispatcher.Dispatch(ctx, x)
+}
+
+// #203: a steer sent while no session runs reaches the next attempt: its brief carries the message.
+func TestFollowupWithoutSessionReachesNextBrief(t *testing.T) {
+	r := newRig(t, 2, meter.Budgets{}, tkt("a", 0))
+	rec := &briefs{Dispatcher: r.c.d.Dispatcher}
+	r.c.d.Dispatcher = rec
+	ctx := context.Background()
+	if err := r.c.Steer(ctx, "a", "use the v2 client"); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.c.Dispatch(ctx, "a"); err != nil {
+		t.Fatal(err)
+	}
+	if len(rec.texts) != 1 || !strings.Contains(rec.texts[0], "## Follow-ups") || !strings.Contains(rec.texts[0], "- use the v2 client\n") {
+		t.Fatalf("briefs = %q, want the follow-up in the brief", rec.texts)
+	}
+}
+
+// #203: a steer to a running session goes to that session now and is not queued, so the
+// next attempt does not get it a second time.
+func TestSteerWithSessionReachesAgentNotNextBrief(t *testing.T) {
+	r := newRig(t, 2, meter.Budgets{}, tkt("a", 0))
+	rec := &briefs{Dispatcher: r.c.d.Dispatcher}
+	r.c.d.Dispatcher = rec
+	ctx := context.Background()
+	if err := r.c.Dispatch(ctx, "a"); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.c.Steer(ctx, "a", "hurry"); err != nil {
+		t.Fatal(err)
+	}
+	if !eq(r.disp.Steers, []string{"a-a1: hurry"}) || len(r.tr.Comments["a"]) != 0 {
+		t.Fatalf("steers = %v, comments = %q", r.disp.Steers, r.tr.Comments["a"])
+	}
+	if err := r.c.Cancel(ctx, "a"); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.c.Retry(ctx, "a"); err != nil {
+		t.Fatal(err)
+	}
+	if len(rec.texts) != 2 || strings.Contains(rec.texts[1], "hurry") {
+		t.Fatalf("briefs = %q, the delivered steer must not repeat", rec.texts)
 	}
 }
 

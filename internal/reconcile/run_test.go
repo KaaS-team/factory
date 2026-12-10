@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 	"sync/atomic"
@@ -18,6 +19,11 @@ import (
 // activeTracker lists every ticket that is not finished, as a real tracker's
 // ready-or-in-progress query would (API change request in the report).
 type activeTracker struct{ *porttest.Tracker }
+
+// OwnComments is api.OwnComments: every comment in the fake was posted through Comment, so all are its own.
+func (a activeTracker) OwnComments(_ context.Context, id api.TicketID) ([]string, error) {
+	return slices.Clone(a.Comments[id]), nil
+}
 
 func (a activeTracker) Ready(context.Context) ([]api.Ticket, error) {
 	var out []api.Ticket
@@ -261,6 +267,21 @@ func TestDispatchBriefNameIsBriefName(t *testing.T) {
 	want, err := brief.Name("a", 1)
 	if err != nil || spy.briefs[0].Name != want || want != "v9-a-a1.md" {
 		t.Fatalf("brief name %q, want %q (err %v)", spy.briefs[0].Name, want, err)
+	}
+}
+
+// #203: the loop's dispatch reads the thread too, so a follow-up queued with no session running
+// reaches the brief Tick sends.
+func TestDispatchBriefCarriesFollowup(t *testing.T) {
+	spy := &briefSpy{Dispatcher: porttest.NewDispatcher(1)}
+	tr := porttest.NewTracker(tkt("a"))
+	if err := tr.Comment(context.Background(), "a", brief.FollowupPrefix+"use the v2 client"); err != nil {
+		t.Fatal(err)
+	}
+	var state *State
+	Tick(context.Background(), newDeps(activeTracker{tr}, porttest.NewObserver(), spy, &clock{t0}), &state, cfg())
+	if len(spy.briefs) != 1 || !strings.Contains(spy.briefs[0].Text, "- use the v2 client\n") {
+		t.Fatalf("briefs = %+v, want the follow-up in the text", spy.briefs)
 	}
 }
 
