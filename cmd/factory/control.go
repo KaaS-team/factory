@@ -557,8 +557,8 @@ func buildDeps(c config.Config) (core.Deps, error) {
 // reads, so cost per accepted outcome counts runs by workflow and prompt variant.
 func endRun(ctx context.Context, r spend.RunEnd) error { return spend.EndRun(ctx, ".", nil, r) }
 
-// askStage answers factory:ask issues on the builder agent, read-only, in the repo the factory runs
-// in. Shadow mode writes nothing, so it answers none.
+// askStage answers factory:ask issues on the builder agent, read-only, in a throwaway worktree of
+// origin/<base> of the repo the factory runs in. Shadow mode writes nothing, so it answers none.
 func askStage(c config.Config) (core.Asker, error) {
 	if c.Shadow {
 		return nil, nil
@@ -571,7 +571,11 @@ func askStage(c config.Config) (core.Asker, error) {
 	if err != nil {
 		return nil, err
 	}
-	return core.AgentAsker{Agent: a, Dir: dir}, nil
+	base := c.Base
+	if base == "" {
+		base = "main"
+	}
+	return core.AgentAsker{Agent: a, Dir: dir, Ref: "origin/" + base}, nil
 }
 
 // latestObservation observes a ticket's newest recorded attempt.

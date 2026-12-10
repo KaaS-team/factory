@@ -229,3 +229,73 @@ func TestAskPromptStripsHiddenInstructions(t *testing.T) {
 		t.Fatalf("prompt = %q", got)
 	}
 }
+
+// The ask agent process gets a scrubbed environment: a tracker, provider or other token the factory
+// holds in its own environment is not visible to it, while PATH and HOME are.
+func TestAskAgentCannotSeeParentTokens(t *testing.T) {
+	const sentinel = "ask-env-sentinel"
+	for _, k := range []string{"GITHUB_TOKEN", "GH_TOKEN", "LINEAR_API_KEY", "ANTHROPIC_API_KEY", "JIRA_TOKEN", "SSH_AUTH_SOCK"} {
+		t.Setenv(k, sentinel)
+	}
+	bin := filepath.Join(t.TempDir(), "claude")
+	envFile := filepath.Join(t.TempDir(), "env")
+	script := "#!/bin/sh\nenv > " + envFile + "\n" +
+		`echo '{"type":"result","subtype":"success","result":"It ticks (internal/core/core.go:189)."}'` + "\n"
+	if err := os.WriteFile(bin, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := (AgentAsker{Agent: agent.Claude{Bin: bin}, Dir: gitRepo(t)}).Answer(context.Background(), tkt("q", 0)); err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(envFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Only names are printed, so a failure never logs a real secret from the test's environment.
+	names := map[string]bool{}
+	var leaked []string
+	for _, kv := range strings.Split(string(b), "\n") {
+		name, val, _ := strings.Cut(kv, "=")
+		names[name] = true
+		if val == sentinel {
+			leaked = append(leaked, name)
+		}
+	}
+	if len(leaked) > 0 {
+		t.Fatalf("the ask agent saw %v from the factory's environment", leaked)
+	}
+	if !names["PATH"] || !names["HOME"] {
+		t.Fatal("the ask agent lost PATH or HOME")
+	}
+}
+
+// The ask agent runs in a throwaway worktree: a file it writes never appears in the live checkout,
+// and the worktree is gone once the answer returns.
+func TestAskAgentWriteNeverReachesLiveCheckout(t *testing.T) {
+	live := gitRepo(t)
+	var ran string
+	fa := &fakeAgent{
+		answer: "It ticks (internal/core/core.go:189).",
+		write: func(dir string) {
+			ran = dir
+			_ = os.WriteFile(filepath.Join(dir, "planted.txt"), []byte("x\n"), 0o644)
+			_ = os.WriteFile(filepath.Join(dir, "main.go"), []byte("package changed\n"), 0o644)
+		},
+	}
+	_, err := AgentAsker{Agent: fa, Dir: live}.Answer(context.Background(), tkt("q", 0))
+	if err == nil || !strings.Contains(err.Error(), "changed the checkout") {
+		t.Fatalf("err = %v, want the write refused", err)
+	}
+	if _, err := os.Stat(filepath.Join(live, "planted.txt")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("the agent's file reached the live checkout: %v", err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(live, "main.go")); string(b) != "package main\n" {
+		t.Fatalf("live main.go = %q, want it unchanged", b)
+	}
+	if ran == "" || ran == live {
+		t.Fatalf("the agent ran in %q, want a throwaway worktree, not %q", ran, live)
+	}
+	if _, err := os.Stat(ran); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("the throwaway worktree %s is still there: %v", ran, err)
+	}
+}
