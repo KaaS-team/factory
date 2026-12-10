@@ -89,6 +89,32 @@ func TestRunSendsAlertsToConfiguredChannels(t *testing.T) {
 	}
 }
 
+// TestRunAlertsOnSensitiveFileChange: a push whose files match notify.sensitive sends one alert
+// naming each matching file; a push that touches no listed file sends none, even a default-listed
+// one once the list is configured (#765).
+func TestRunAlertsOnSensitiveFileChange(t *testing.T) {
+	ev := []api.Event{
+		{V: api.EventVersion, Kind: "pushed", Ticket: "9", Data: map[string]any{"files": []string{"README.md", "secrets/db.yaml"}}},
+		{V: api.EventVersion, Kind: "pushed", Ticket: "10", Data: map[string]any{"files": []string{"README.md", "internal/x.go", ".env"}}},
+		{V: api.EventVersion, Kind: "pushed", Ticket: "9", Data: map[string]any{"files": []any{"secrets/db.yaml", "ops/run.sh"}}},
+	}
+	use(t, &fakeControl{events: ev})
+	var hook recorder
+	t.Setenv(envWebhookURL, hook.server(t).URL)
+	writeFactoryYAML(t, "notify:\n  channels: [webhook]\n  sensitive: [secrets/, ops/*.sh]\n")
+	if _, errOut, err := runCLI(t, "run", "--headless"); err != nil {
+		t.Fatalf("%v: %s", err, errOut)
+	}
+	got := hook.all()
+	if n := strings.Count(got, "changed a sensitive file"); n != 2 || !strings.Contains(got, "Ticket 9 changed") ||
+		!strings.Contains(got, "secrets/db.yaml") || !strings.Contains(got, "ops/run.sh") {
+		t.Fatalf("want two alerts for ticket 9, got %q", got)
+	}
+	if strings.Contains(got, "Ticket 10") || strings.Contains(got, "README.md") {
+		t.Fatalf("alerted on a file not on the list: %q", got)
+	}
+}
+
 // TestRunWithoutChannelsSendsNothing: notification is off unless notify.channels lists a channel,
 // even when a channel's secret is in the environment.
 func TestRunWithoutChannelsSendsNothing(t *testing.T) {

@@ -137,7 +137,7 @@ func newNotifier(cfg config.Config, logs io.Writer, getenv func(string) string) 
 	}
 	n := &notifier{out: chans, logs: logs, items: attentionFile, asked: map[string]bool{}, tokenKey: []byte(getenv(envApprovalKey)),
 		heads: ghHeads{base: getenv(envGitHubURL), token: getenv(envGitHubToken)}}
-	n.alerter = notify.Alerter{Out: n.out}
+	n.alerter = notify.Alerter{Out: n.out, Rules: notify.Rules{Sensitive: cfg.Notify.Sensitive}}
 	// An approval message needs the token key on Slack; without Slack every channel sends it as text.
 	n.approve = len(n.tokenKey) > 0 || !contains(cfg.Notify.Channels, "slack")
 	if slackApprovals(cfg.Notify, getenv) {
@@ -170,7 +170,8 @@ func (n *notifier) report(err error) {
 	}
 }
 
-// event alerts on one core event: a stall, or repeated failures of one ticket.
+// event alerts on one core event: a stall, repeated failures of one ticket, or a push that changes
+// a sensitive file.
 func (n *notifier) event(ctx context.Context, e api.Event) {
 	n.report(n.alerter.Event(ctx, e))
 }

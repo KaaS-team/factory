@@ -732,3 +732,34 @@ func TestDispatchedBriefOpensWithGoal(t *testing.T) {
 		}
 	}
 }
+
+// TestPushedEventCarriesDiffFiles: the pushed event names the branch's changed files, which the
+// notifier's sensitive-file alert reads (#765).
+func TestPushedEventCarriesDiffFiles(t *testing.T) {
+	r := newRig(t, 1, meter.Budgets{}, tkt("a", 0, "a/"))
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	ch, err := r.c.Events(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.c.Tick(ctx)
+	r.obs.Set(api.Observation{Ticket: "a", Attempt: 1, Branch: "factory/a-a1", LastPush: t0.Add(time.Minute), DiffFiles: []string{"a/x.go", ".env"}})
+	r.clk.advance(30 * time.Second)
+	r.c.Tick(ctx)
+	timeout := time.After(time.Second)
+	for {
+		select {
+		case e := <-ch:
+			if e.Kind != KindPushed {
+				continue
+			}
+			if got, _ := e.Data["files"].([]string); strings.Join(got, ",") != "a/x.go,.env" {
+				t.Fatalf("pushed files = %#v", e.Data["files"])
+			}
+			return
+		case <-timeout:
+			t.Fatal("no pushed event")
+		}
+	}
+}

@@ -158,7 +158,11 @@ func (l loopObserver) Observe(ctx context.Context, id api.TicketID, attempt int)
 			l.c.record(ctx, id, api.PhaseRunning)
 		}
 		l.c.lastPush[id] = o.LastPush
-		l.c.hub.emit(KindPushed, id, map[string]any{"attempt": attempt + base, "branch": o.Branch})
+		data := map[string]any{"attempt": attempt + base, "branch": o.Branch}
+		if len(o.DiffFiles) > 0 {
+			data["files"] = o.DiffFiles
+		}
+		l.c.hub.emit(KindPushed, id, data)
 	}
 	if o.Attempt == attempt+base {
 		o.Attempt = attempt // reconcile counts the current node's attempts from 1
