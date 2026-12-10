@@ -6,14 +6,20 @@ import (
 	"io"
 
 	"github.com/KaaS-team/factory/internal/api"
+	"github.com/KaaS-team/factory/internal/plan"
 )
 
 // ControlPort drives the manager from api.Control alone, as the CLI and MCP must. It sees runs and
 // their last push from the board. It has no PR feed: Failures and NewComments return nothing until
 // a GitHub-backed Source is supplied, so a PR with failing CI is handled only where one is wired.
+// With PR and Reports set, it reads each run's build report, so the agent hears what verify will say.
 type ControlPort struct {
 	C   api.Control
 	Out io.Writer // attention items are written here until the inbox exists (F8)
+	// PR finds the pull request of a ticket's attempt; 0 when there is none. Optional.
+	PR func(ctx context.Context, ticket string, attempt int) (int, error)
+	// Reports reads a PR's goal and build report. Optional.
+	Reports ReportSource
 }
 
 // Runs lists the running and stalled slots.
@@ -33,10 +39,23 @@ func (p ControlPort) Runs(ctx context.Context) ([]Run, error) {
 			if r.LastPush.IsZero() {
 				r.LastPush = s.Session.StartedAt
 			}
+			if p.PR != nil {
+				if r.PR, err = p.PR(ctx, r.Ticket, r.Attempt); err != nil {
+					return nil, err
+				}
+			}
 		}
 		rs = append(rs, r)
 	}
 	return rs, nil
+}
+
+// Report reads the build report through Reports; without one there is no report to read.
+func (p ControlPort) Report(ctx context.Context, pr int) (plan.Goal, string, bool, error) {
+	if p.Reports == nil {
+		return plan.Goal{}, "", false, nil
+	}
+	return p.Reports.Report(ctx, pr)
 }
 
 // Failures returns nothing: Control has no CI read.

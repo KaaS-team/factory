@@ -96,3 +96,17 @@ func TestObserveSourceError(t *testing.T) {
 func ptr(b bool) *bool { return &b }
 
 var _ api.Observer = (*Observer)(nil)
+
+func TestTicketOfWorkBranch(t *testing.T) {
+	for _, id := range []api.TicketID{"1", "f-run", "a-a2"} {
+		got, ok := TicketOfWorkBranch(WorkBranch(id, 3))
+		if !ok || got != id {
+			t.Errorf("TicketOfWorkBranch(WorkBranch(%q, 3)) = %q, %v", id, got, ok)
+		}
+	}
+	for _, b := range []string{"main", "factory/1", "factory/-a1", "factory/1-a0", "factory/1-ax", "report/1"} {
+		if got, ok := TicketOfWorkBranch(b); ok {
+			t.Errorf("TicketOfWorkBranch(%q) = %q, want no ticket", b, got)
+		}
+	}
+}

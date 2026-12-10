@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -13,12 +14,17 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/KaaS-team/factory/ee/contract"
 	"github.com/KaaS-team/factory/internal/api"
+	"github.com/KaaS-team/factory/internal/api/porttest"
 	"github.com/KaaS-team/factory/internal/attention"
 	"github.com/KaaS-team/factory/internal/config"
 	"github.com/KaaS-team/factory/internal/core"
+	"github.com/KaaS-team/factory/internal/manager"
+	"github.com/KaaS-team/factory/internal/plan"
+	"github.com/KaaS-team/factory/internal/store"
 	gh "github.com/KaaS-team/factory/internal/tracker/github"
 )
 
@@ -31,6 +37,10 @@ type guardHub struct {
 	conclusion string
 	running    bool // the check run has not completed
 	files      []string
+	body       string  // issue 1's body; its acceptance lines are the build goal
+	report     *string // report.md on report/1; nil: not pushed
+	landable   bool    // the PR may pass the guard: observing it is no error
+	observed   bool    // the merge step observed the ticket, so the guard let it through
 }
 
 func (f *guardHub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -62,7 +72,15 @@ func (f *guardHub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusCreated)
 		write(map[string]any{})
 	case r.Method == "GET" && p == "/issues/1":
-		write(map[string]any{"number": 1, "labels": []map[string]any{{"name": f.label}}})
+		write(map[string]any{"number": 1, "body": f.body, "labels": []map[string]any{{"name": f.label}}})
+	case r.Method == "GET" && p == "/contents/report.md" && r.URL.Query().Get("ref") == "report/1":
+		if f.report == nil {
+			http.Error(w, `{"message":"Not Found"}`, http.StatusNotFound)
+			return
+		}
+		write(map[string]any{"type": "file", "encoding": "base64", "content": base64.StdEncoding.EncodeToString([]byte(*f.report))})
+	case r.Method == "GET" && p == "/pulls" && r.URL.Query().Get("head") == "o:factory/1-a1":
+		write([]map[string]any{{"number": 11, "state": "open"}})
 	case r.Method == "DELETE" && strings.HasPrefix(p, "/issues/1/labels"):
 		f.label = ""
 		write([]any{})
@@ -72,7 +90,7 @@ func (f *guardHub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		f.label = l[0]
 		write([]any{})
 	case p == "/pulls/11":
-		write(map[string]any{"number": 11, "state": "open", "html_url": "https://github.com/o/r/pull/11", "head": map[string]any{"sha": "abc1234"}})
+		write(map[string]any{"number": 11, "state": "open", "html_url": "https://github.com/o/r/pull/11", "head": map[string]any{"sha": "abc1234", "ref": "factory/1-a1"}})
 	case p == "/pulls/11/files":
 		var out []map[string]any
 		for _, x := range f.files {
@@ -125,8 +143,15 @@ func queueHub(t *testing.T, c config.Config, hub *guardHub) core.MergeQueue {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// A held ticket is never observed; one that is observed fails the run.
+	// A held ticket is never observed; one that is observed fails the run unless the hub expects it to
+	// pass the guard. That one waits for a recorded session, so it does not land either.
 	latest := func(context.Context, api.TicketID) (api.Observation, error) {
+		hub.mu.Lock()
+		defer hub.mu.Unlock()
+		hub.observed = true
+		if hub.landable {
+			return api.Observation{}, store.ErrSessionNotRecorded
+		}
 		return api.Observation{}, errors.New("observed a ticket the guard should have held")
 	}
 	var watches sync.WaitGroup
@@ -206,6 +231,83 @@ func TestRunQueueRaisesMissingProof(t *testing.T) {
 				t.Fatalf("inbox = %+v, want one missing_proof saying %q", items, tc.why)
 			}
 		})
+	}
+}
+
+// goalBody is an issue with one acceptance line, and fullReport the build report that completes it.
+const goalBody = "## Acceptance\n- AC-1: the widget works\n"
+
+func fullReport() string {
+	r := "- [x] AC-1: the widget works | test: TestWidget\n"
+	for _, c := range plan.Checkpoints {
+		r += "- [x] " + c.ID + ": none\n"
+	}
+	return r
+}
+
+// Verify fails a real run whose build report leaves a goal row unchecked or a checkpoint
+// unanswered: factory run's merge step holds the PR with a missing_proof item, though the gate is
+// green and policy would auto-merge it. A complete report passes the guard.
+func TestRunQueueVerifiesBuildReport(t *testing.T) {
+	c := config.Config{AutoMerge: true, AutoMergeMaxRisk: "high"}
+	hubFor := func(report *string) *guardHub {
+		return &guardHub{conclusion: "success", files: []string{"docs/a.md"}, body: goalBody, report: report}
+	}
+	full := fullReport()
+	unchecked := strings.Replace(full, "[x] AC-1", "[ ] AC-1", 1)
+	unanswered := strings.Replace(full, "- [x] cap-or-pin-raised: none\n", "", 1)
+	for name, tc := range map[string]struct {
+		report *string
+		why    string
+	}{
+		"unchecked goal row":     {&unchecked, "goal row AC-1 is unchecked"},
+		"unanswered checkpoint":  {&unanswered, "checkpoint cap-or-pin-raised is unanswered"},
+		"no build report pushed": {nil, "goal row AC-1 is unchecked"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			items := guardedRun(t, c, hubFor(tc.report))
+			if len(items) != 1 || items[0].Kind != attention.MissingProof || !strings.Contains(items[0].Why, tc.why) {
+				t.Fatalf("inbox = %+v, want one missing_proof saying %q", items, tc.why)
+			}
+		})
+	}
+	t.Run("complete report", func(t *testing.T) {
+		hub := hubFor(&full)
+		hub.landable = true
+		cc := c
+		cc.Landing = confident
+		if _, err := queueHub(t, cc, hub).Run(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		items, err := withAttention(nil).(attention.Lister).Open(context.Background())
+		if err != nil || len(items) != 0 || !hub.observed || hub.label != gh.LabelInReview {
+			t.Fatalf("inbox %+v, observed %v, label %q, err %v: want the PR past the guard", items, hub.observed, hub.label, err)
+		}
+	})
+}
+
+// factory manage reads the same report through the same reader and steers the agent with the gap.
+func TestManagePortSteersOnBuildReport(t *testing.T) {
+	unchecked := strings.Replace(fullReport(), "[x] AC-1", "[ ] AC-1", 1)
+	hub := &guardHub{body: goalBody, report: &unchecked}
+	srv := httptest.NewServer(hub)
+	t.Cleanup(srv.Close)
+	t.Setenv(envGitHubToken, "test-token")
+	t.Setenv(envGitHubURL, srv.URL)
+	ctl := porttest.NewControl(api.Board{Slots: []api.Slot{{
+		Ticket: api.Ticket{ID: "1"}, Phase: api.PhaseRunning,
+		Session: &api.Session{Attempt: 1, StartedAt: time.Now()}, LastPush: time.Now(),
+	}}})
+	p, err := managePort(config.Config{Tracker: "github", Repo: "o/r"}, ctl, io.Discard)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := manager.New(manager.Config{}, p, p, auditPort{}).Pass(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	calls := ctl.Calls()
+	if len(calls) != 1 || !strings.Contains(calls[0], "steer 1: Verify will fail this PR") || !strings.Contains(calls[0], "goal row AC-1 is unchecked") {
+		t.Fatalf("calls = %q, want one steer naming the unchecked row", calls)
 	}
 }
 
