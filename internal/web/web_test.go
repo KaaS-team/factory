@@ -69,11 +69,14 @@ var (
 	}
 )
 
-// fleet is a Control with an attention list: the porttest fake plus an in-memory store.
+// fleet is a Control with an attention list and observe runs: the porttest fake plus an in-memory store.
 type fleet struct {
 	*porttest.Control
 	*attention.Store
+	observed []api.ObserveRun
 }
+
+func (f *fleet) ObserveRuns(context.Context) ([]api.ObserveRun, error) { return f.observed, nil }
 
 func sampleBoard() api.Board {
 	push := time.Date(2026, 11, 26, 20, 4, 5, 0, time.UTC)
@@ -107,7 +110,7 @@ func newFleet(t *testing.T) *fleet {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := &fleet{Control: porttest.NewControl(sampleBoard()), Store: st}
+	f := &fleet{Control: porttest.NewControl(sampleBoard()), Store: st, observed: sampleObserved()}
 	if _, err := st.Raise(attention.PlanApproval, "201", "The plan touches 4 files."); err != nil {
 		t.Fatal(err)
 	}
@@ -175,6 +178,8 @@ var routeCases = map[string]routeCase{
 	"POST /signout":          {method: "POST", path: "/signout", signedOut: 303},
 	"GET /{$}":               {method: "GET", path: "/", signedOut: 303, denied: "gone", deniedCode: 303, allowed: "viewer", allowedCode: 200},
 	"GET /attention":         {method: "GET", path: "/attention", signedOut: 303, denied: "gone", deniedCode: 303, allowed: "viewer", allowedCode: 200},
+	"GET /observe":           {method: "GET", path: "/observe", signedOut: 303, denied: "gone", deniedCode: 303, allowed: "viewer", allowedCode: 200},
+	"GET /api/observe":       {method: "GET", path: "/api/observe", signedOut: 401, denied: "gone", deniedCode: 401, allowed: "viewer", allowedCode: 200},
 	"POST /attention/{item}": {method: "POST", path: "/attention/a1", form: url.Values{"action": {"approve"}}, signedOut: 401, denied: "viewer", deniedCode: 403, allowed: "member", allowedCode: 303},
 	"GET /runs/{id}":         {method: "GET", path: "/runs/101", signedOut: 303, denied: "web-only", deniedCode: 404, allowed: "viewer", allowedCode: 200},
 	"GET /runs/{id}/events":  {method: "GET", path: "/runs/101/events", signedOut: 401, denied: "outsider", deniedCode: 404, allowed: "viewer", allowedCode: 200},
@@ -409,7 +414,9 @@ func TestErrorAndEmptyStates(t *testing.T) {
 		{"run missing", "/runs/404", porttest.NewControl(api.Board{}), 404, "Run not found"},
 		{"history error", "/runs/101", brokenHistory{porttest.NewControl(sampleBoard())}, 200, "History unavailable"},
 		{"inbox unkept", "/attention", porttest.NewControl(api.Board{}), 200, "No attention list"},
-		{"inbox empty", "/attention", &fleet{porttest.NewControl(api.Board{}), mustStore(t)}, 200, "Nothing needs you"},
+		{"inbox empty", "/attention", &fleet{Control: porttest.NewControl(api.Board{}), Store: mustStore(t)}, 200, "Nothing needs you"},
+		{"observe empty", "/observe", &fleet{Control: porttest.NewControl(api.Board{}), Store: mustStore(t)}, 200, "No observe runs yet"},
+		{"observe error", "/observe", brokenObserve{newFleet(t)}, 502, "Observe runs unavailable"},
 		{"inbox error", "/attention", brokenList{newFleet(t)}, 502, "Attention list unavailable"},
 		{"column empty", "/", newFleet(t), 200, "Nothing is waiting to start."},
 	}

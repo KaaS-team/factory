@@ -1,0 +1,18 @@
+{{/* observe: observe (shadow) runs beside the human outcome for the same ticket. Data: page with observeView. */}}
+{{define "observe"}}{{$v := .Data}}<header class="ui-page-header">
+<div><h1>Observe</h1><p>Tickets the factory ran in observe mode: what it would have done, beside what a person did with the same ticket. Newest first.</p></div>
+</header>
+<div id="observe" class="ui-stack">
+{{if $v.Error}}<div class="ui-attention" role="alert" data-status="fail"><p class="ui-attention-title">Observe runs unavailable</p><p class="ui-attention-body">{{$v.Error}}</p></div>
+{{else if $v.Unavailable}}{{template "empty" (empty "No observe runs kept" "This factory does not keep observe runs. Set shadow = true to try it on a repo without opening a branch or PR.")}}
+{{else if not $v.Rows}}{{template "empty" (empty "No observe runs yet" "Runs show here once the factory, in observe mode, picks up a ticket.")}}
+{{else}}<div class="ui-table-wrap" role="region" aria-label="Observe runs, scrollable" tabindex="0">
+<table class="ui-table">
+<thead><tr><th scope="col">Ticket</th><th scope="col">The factory would have</th><th scope="col">A person</th></tr></thead>
+<tbody>{{range $v.Rows}}<tr id="observe-{{.Ticket}}" data-ticket="{{.Ticket}}">
+<td><span class="ui-mono">{{.Ticket}}</span> {{.Title}}{{with .Repo}}<br><span class="ui-muted">{{.}}</span>{{end}}</td>
+<td data-col="factory">pushed <code class="ui-mono">{{.Branch}}</code><br><span class="ui-muted">attempt {{.Attempt}} · <time class="ui-num">{{.When}}</time> UTC</span></td>
+<td data-col="human">{{template "chip" .Human}}{{if or .By .At}}<br><span class="ui-muted">{{with .By}}by {{.}} {{end}}{{with .At}}<time class="ui-num">{{.}}</time> UTC{{end}}</span>{{end}}</td>
+</tr>
+{{end}}</tbody></table></div>{{end}}
+</div>{{end}}

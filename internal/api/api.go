@@ -224,6 +224,46 @@ type Control interface {
 	Repos(ctx context.Context) ([]string, error)
 }
 
+// HumanOutcome is what a person did with a ticket, read from the tracker. State is "open",
+// "completed", "not-planned" or "closed"; it is "unknown" when the tracker cannot say.
+type HumanOutcome struct {
+	State string    `json:"state"`
+	By    string    `json:"by,omitempty"`
+	At    time.Time `json:"at,omitempty"`
+}
+
+// The HumanOutcome states.
+const (
+	OutcomeOpen       = "open"
+	OutcomeCompleted  = "completed"
+	OutcomeNotPlanned = "not-planned"
+	OutcomeClosed     = "closed"
+	OutcomeUnknown    = "unknown"
+)
+
+// Outcomes is the optional Tracker read for what a person did with a ticket.
+type Outcomes interface {
+	Outcome(ctx context.Context, id TicketID) (HumanOutcome, error)
+}
+
+// ObserveRun is one ticket the factory ran in observe (shadow) mode: the newest attempt it would
+// have dispatched, the branch it would have pushed, and beside it what a person did with the ticket.
+type ObserveRun struct {
+	Ticket     TicketID     `json:"ticket"`
+	Repo       string       `json:"repo,omitempty"`
+	Title      string       `json:"title,omitempty"`
+	Attempt    int          `json:"attempt"`
+	Branch     string       `json:"branch,omitempty"`
+	Dispatches int          `json:"dispatches"`
+	Time       time.Time    `json:"time"`
+	Human      HumanOutcome `json:"human"`
+}
+
+// Observed is the optional Control read for observe runs, newest first.
+type Observed interface {
+	ObserveRuns(ctx context.Context) ([]ObserveRun, error)
+}
+
 // Historian is the optional Control read for a ticket's past events, oldest first.
 // Clients type-assert it and fall back to live events when it is missing.
 type Historian interface {
