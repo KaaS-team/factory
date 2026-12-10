@@ -22,6 +22,7 @@ Available Commands:
   design         Make design edits to a JSX tree without a coding agent
   dispatch       Start a session for a ticket now
   doctor         Check the tools and settings the factory needs
+  egress         Start the session egress proxy with the egress.allow host allowlist from config
   eval           Run the fixtures matrix and write a scorecard
   first-run      Audit this repo and show what the factory would fix, at no cost
   help           Help about any command
@@ -466,6 +467,20 @@ Usage:
 
 Flags:
   -h, --help   help for doctor
+
+=== factory egress
+Serves the pkg/sandbox/egress proxy on --listen until interrupted. Only the hosts in the
+egress.allow config key may be reached; every other destination, and any non-public address,
+is refused with 403. An empty allowlist refuses everything. --ca-out writes the proxy's CA
+certificate (PEM, no private key) for the session to trust.
+
+Usage:
+  factory egress [flags]
+
+Flags:
+      --ca-out string   file to write the proxy CA certificate to (PEM)
+  -h, --help            help for egress
+      --listen string   address the proxy listens on (default "127.0.0.1:3128")
 
 === factory eval
 Run the fixtures matrix and write a scorecard
