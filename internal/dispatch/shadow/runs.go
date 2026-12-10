@@ -15,8 +15,11 @@ import (
 	"github.com/KaaS-team/factory/internal/api"
 )
 
+// MaxRuns caps the tickets Runs returns, so a long log costs at most this many tracker reads.
+const MaxRuns = 50
+
 // Runs reads an NDJSON log and returns one api.ObserveRun per ticket the factory would have
-// dispatched, newest first: its newest attempt and branch, and the human outcome trk reports. A
+// dispatched, newest first and at most MaxRuns: its newest attempt and branch, and the human outcome trk reports. A
 // ticket the tracker cannot read keeps an empty title and the unknown outcome.
 func Runs(ctx context.Context, r io.Reader, trk api.Tracker) ([]api.ObserveRun, error) {
 	byTicket := map[api.TicketID]*api.ObserveRun{}
@@ -51,17 +54,6 @@ func Runs(ctx context.Context, r io.Reader, trk api.Tracker) ([]api.ObserveRun, 
 	}
 	out := make([]api.ObserveRun, 0, len(byTicket))
 	for _, run := range byTicket {
-		run.Human = api.HumanOutcome{State: api.OutcomeUnknown}
-		if trk != nil {
-			if t, err := trk.Get(ctx, run.Ticket); err == nil {
-				run.Title = t.Title
-			}
-			if o, ok := trk.(api.Outcomes); ok {
-				if h, err := o.Outcome(ctx, run.Ticket); err == nil {
-					run.Human = h
-				}
-			}
-		}
 		out = append(out, *run)
 	}
 	slices.SortFunc(out, func(a, b api.ObserveRun) int {
@@ -70,6 +62,23 @@ func Runs(ctx context.Context, r io.Reader, trk api.Tracker) ([]api.ObserveRun, 
 		}
 		return strings.Compare(string(a.Ticket), string(b.Ticket))
 	})
+	if len(out) > MaxRuns {
+		out = out[:MaxRuns]
+	}
+	for i := range out {
+		out[i].Human = api.HumanOutcome{State: api.OutcomeUnknown}
+		if trk == nil {
+			continue
+		}
+		if t, err := trk.Get(ctx, out[i].Ticket); err == nil {
+			out[i].Title = t.Title
+		}
+		if o, ok := trk.(api.Outcomes); ok {
+			if h, err := o.Outcome(ctx, out[i].Ticket); err == nil {
+				out[i].Human = h
+			}
+		}
+	}
 	return out, nil
 }
 
