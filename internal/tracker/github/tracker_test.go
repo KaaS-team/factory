@@ -330,3 +330,35 @@ func TestActivePropagatesAPIError(t *testing.T) {
 		t.Fatal("want an error from a 404")
 	}
 }
+
+// Asks lists factory:ask issues and Close closes one as completed.
+func TestAsksAndClose(t *testing.T) {
+	f := newFake(t)
+	f.serve(t, "GET /repos/o/r/issues", "issues_ready_page2.json", http.StatusOK)
+	f.routes["PATCH /repos/o/r/issues/7"] = func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"number":7,"state":"closed"}`))
+	}
+	tr := f.tracker(t)
+	ctx := context.Background()
+	if _, err := tr.Asks(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := tr.Close(ctx, "7"); err != nil {
+		t.Fatal(err)
+	}
+	reqs := f.requests()
+	if q, _ := url.ParseQuery(reqs[0].Query); q.Get("labels") != gh.LabelAsk || q.Get("state") != "open" {
+		t.Fatalf("asks query = %q", reqs[0].Query)
+	}
+	var sent struct {
+		State       string
+		StateReason string `json:"state_reason"`
+	}
+	if err := json.Unmarshal([]byte(reqs[1].Body), &sent); err != nil || reqs[1].Method != "PATCH" || sent.State != "closed" || sent.StateReason != "completed" {
+		t.Fatalf("close sent %s %q (%v)", reqs[1].Method, reqs[1].Body, err)
+	}
+	if err := tr.Close(ctx, "x"); err == nil {
+		t.Fatal("a bad id must be rejected")
+	}
+}
