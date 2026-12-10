@@ -27,9 +27,12 @@ type Checkpoint struct {
 	Question string
 }
 
+// FilesOutsidePlan is the checkpoint whose answer must name every changed file the plan does not list.
+const FilesOutsidePlan = "files-outside-plan"
+
 // Checkpoints are the deviations a build must rule out before it commits.
 var Checkpoints = []Checkpoint{
-	{"files-outside-plan", "Did you touch any file the plan does not list? Name each, or write none."},
+	{FilesOutsidePlan, "Did you touch any file the plan does not list? Name each, or write none."},
 	{"scope-beyond-acceptance", "Did you add behaviour no acceptance line asks for? Name it, or write none."},
 	{"acceptance-reworded", "Did you reword or weaken an acceptance line to make it pass? Say which, or write none."},
 	{"test-seen-failing", "Did you see each new test fail before the change? Name the test and the failure you saw."},
@@ -41,6 +44,7 @@ var (
 	rowLine    = regexp.MustCompile(`^\s*[-*]\s*(?:\[[ xX]\]\s*)?(?:(AC-\d+):\s*)?(\S.*)$`)
 	reportLine = regexp.MustCompile(`^\s*[-*]\s*\[([ xX])\]\s*([A-Za-z][\w-]*):\s*(.*)$`)
 	testNamed  = regexp.MustCompile(`(?i)\|\s*test:\s*(\S.*)$`)
+	testName   = regexp.MustCompile(`\bTest\w*`)
 )
 
 // ParseGoal reads the "## Acceptance" bullets of an issue body. The body needs no planned marker.
@@ -92,27 +96,55 @@ func BuildPrompt(title, body string) (string, error) {
 	return g.Prompt() + "\n" + title + "\n\n" + body, nil
 }
 
+// answer is one ticked or unticked line of a build report.
+type answer struct {
+	text    string
+	checked bool
+}
+
+// answers reads every "- [x] id: text" line of a build report, keyed by id.
+func answers(report string) map[string]answer {
+	out := map[string]answer{}
+	for _, l := range strings.Split(report, "\n") {
+		if m := reportLine.FindStringSubmatch(l); m != nil {
+			out[m[2]] = answer{text: strings.TrimSpace(m[3]), checked: m[1] != " "}
+		}
+	}
+	return out
+}
+
+// Answer returns the report's text for a goal row or checkpoint id and whether that line is ticked.
+func Answer(report, id string) (string, bool) {
+	a := answers(report)[id]
+	return a.text, a.checked
+}
+
+// Tests returns the Test functions the report names for each goal row, keyed by row id.
+func (g Goal) Tests(report string) map[string][]string {
+	a := answers(report)
+	out := map[string][]string{}
+	for _, r := range g.Rows {
+		if m := testNamed.FindStringSubmatch(a[r.ID].text); m != nil {
+			out[r.ID] = testName.FindAllString(m[1], -1)
+		}
+	}
+	return out
+}
+
 // Verify lists every way the build report leaves the goal open: a row unchecked or without a named
 // test, a checkpoint unchecked or unanswered. It returns nil when the report is complete.
 func (g Goal) Verify(report string) []string {
-	rows := map[string]string{}
-	checked := map[string]bool{}
-	for _, l := range strings.Split(report, "\n") {
-		if m := reportLine.FindStringSubmatch(l); m != nil {
-			rows[m[2]] = strings.TrimSpace(m[3])
-			checked[m[2]] = m[1] != " "
-		}
-	}
+	rows := answers(report)
 	var out []string
 	for _, r := range g.Rows {
-		if t, ok := rows[r.ID]; !ok || !checked[r.ID] {
+		if a, ok := rows[r.ID]; !ok || !a.checked {
 			out = append(out, fmt.Sprintf("goal row %s is unchecked", r.ID))
-		} else if m := testNamed.FindStringSubmatch(t); m == nil || strings.HasPrefix(m[1], "<") {
+		} else if m := testNamed.FindStringSubmatch(a.text); m == nil || strings.HasPrefix(m[1], "<") {
 			out = append(out, fmt.Sprintf("goal row %s names no test", r.ID))
 		}
 	}
 	for _, c := range Checkpoints {
-		if a, ok := rows[c.ID]; !ok || !checked[c.ID] || a == "" {
+		if a, ok := rows[c.ID]; !ok || !a.checked || a.text == "" {
 			out = append(out, fmt.Sprintf("checkpoint %s is unanswered", c.ID))
 		}
 	}
