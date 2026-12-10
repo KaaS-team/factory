@@ -3,6 +3,7 @@ package review
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/KaaS-team/factory/internal/agent"
 )
@@ -31,13 +32,20 @@ func (f Fresh) Run(ctx context.Context, dir, prompt string) (string, error) {
 	return res.Text, err
 }
 
-// OtherFamily picks the first installed agent whose model family differs from the builder's, as a
-// fresh session for Runner.Second. installed is in preference order. A builder with no fixed family
+// claudeReviewer is the agent a non-Claude builder's work is reviewed by when it is installed.
+const claudeReviewer = "claude"
+
+// OtherFamily picks the reviewer for Runner.Second as a fresh session: claude when the builder is
+// outside the anthropic family and claude is installed, else the first installed agent whose model
+// family differs from the builder's. installed is in preference order. A builder with no fixed family
 // cannot be told apart from anything, so it gets an error rather than a guess.
 func OtherFamily(builder string, installed []string) (Fresh, error) {
 	mine := Family(builder)
 	if mine == "" {
 		return Fresh{}, fmt.Errorf("review: agent %q has no fixed model family to differ from", builder)
+	}
+	if mine != Family(claudeReviewer) && slices.Contains(installed, claudeReviewer) {
+		installed = append([]string{claudeReviewer}, installed...)
 	}
 	for _, n := range installed {
 		if f := Family(n); f != "" && f != mine {
