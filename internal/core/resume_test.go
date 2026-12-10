@@ -30,7 +30,7 @@ func restarted(t *testing.T, tr api.Tracker, r *rig, g *graph.Graph, briefs map[
 	}
 	t.Cleanup(func() { _ = st.Close() })
 	c, err := New(Deps{Tracker: tr, Dispatcher: briefDisp{r.disp, briefs}, Observer: r.obs, Store: st, Meter: r.m, Queue: r.mq, Clock: r.clk,
-		Stages:  &Stages{Graph: func(string) (*graph.Graph, error) { return g, nil }},
+		Stages:  &Stages{Graph: func(string, api.TicketID) (*graph.Graph, error) { return g, nil }},
 		OnError: func(err error) { t.Errorf("loop error: %v", err) }},
 		Config{Reconcile: reconcile.Config{Tick: 30 * time.Second}, EventBuffer: 256})
 	if err != nil {

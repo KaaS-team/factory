@@ -94,6 +94,8 @@ type Graph struct {
 	SafeOutputs []WriteKind
 	// Credentials is the top-level credentials list of a markdown workflow; it applies to its agent.
 	Credentials []string
+	// Variant names the prompt variant this graph was loaded as (see VariantFiles); empty for none.
+	Variant string
 	// Hash is the sha256 (hex) of the workflow's sorted-key canonical JSON, for pinning in a scorecard or ledger.
 	Hash string
 	// Warnings lists deprecated forms the file used, such as the top-level agents map. Load does not print them.

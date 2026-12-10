@@ -198,6 +198,23 @@ func WorkflowFile(root, name string) string {
 	return ""
 }
 
+// VariantFiles returns the prompt variants of the repo's workflow called name: each file
+// .factory/workflows/<name>@<variant>.yml, .yaml or .md, keyed by variant. It is empty when the workflow
+// has none. A variant with files in two formats takes the first in WorkflowFile's order.
+func VariantFiles(root, name string) map[string]string {
+	out := map[string]string{}
+	for _, ext := range []string{".yml", ".yaml", ".md"} {
+		files, _ := filepath.Glob(filepath.Join(root, workflowDir, name+"@*"+ext))
+		for _, p := range files {
+			v := strings.TrimSuffix(strings.TrimPrefix(filepath.Base(p), name+"@"), ext)
+			if _, seen := out[v]; !seen && v != "" && fileExists(p) {
+				out[v] = p
+			}
+		}
+	}
+	return out
+}
+
 func fileExists(p string) bool {
 	st, err := os.Stat(p)
 	return err == nil && !st.IsDir()

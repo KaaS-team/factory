@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/KaaS-team/factory/internal/api"
 	"github.com/KaaS-team/factory/internal/graph"
 	"github.com/KaaS-team/factory/internal/route"
 )
@@ -31,7 +32,7 @@ func TestRoutingConfigPicksStageModel(t *testing.T) {
 			tk.Labels = []string{"docs"}
 			c, mark := localRig(t, tk)
 			c.cfg.Route = tc.cfg
-			c.d.Stages = &Stages{Graph: func(string) (*graph.Graph, error) { return g, nil }}
+			c.d.Stages = &Stages{Graph: func(string, api.TicketID) (*graph.Graph, error) { return g, nil }}
 			c.Tick(context.Background())
 			waitFile(t, mark)
 			argv, err := os.ReadFile(mark)

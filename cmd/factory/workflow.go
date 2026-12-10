@@ -2,13 +2,17 @@ package main
 
 import (
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 
+	"github.com/KaaS-team/factory/internal/api"
 	"github.com/KaaS-team/factory/internal/config"
 	"github.com/KaaS-team/factory/internal/core"
 	"github.com/KaaS-team/factory/internal/graph"
 	"github.com/KaaS-team/factory/internal/graph/checkpoint"
+	"github.com/KaaS-team/factory/internal/ledger"
 	"github.com/KaaS-team/factory/internal/tutor"
 )
 
@@ -18,11 +22,13 @@ const (
 	teacherTier = "large"
 )
 
-// workflowGraph loads the workflow a ticket runs from the repo at root: the default for "", else the
-// file .factory/workflows/<name>.yml, .yaml or .md. A file that does not load is an error naming it,
-// and so is a node the run loop cannot run: it runs agent nodes only.
-func workflowGraph(root, name string) (*graph.Graph, error) {
-	g, err := loadWorkflow(root, name)
+// workflowGraph loads the workflow ticket id runs from the repo at root: the default for "", else the
+// file .factory/workflows/<name>.yml, .yaml or .md. When the workflow has prompt variants
+// (<name>@<variant> files, graph.VariantFiles), ledger.PickVariant picks one for id, so the variants
+// run side by side and the ticket keeps its variant across restarts. A file that does not load is an
+// error naming it, and so is a node the run loop cannot run: it runs agent nodes only.
+func workflowGraph(root, name string, id api.TicketID) (*graph.Graph, error) {
+	g, err := loadVariant(root, name, id)
 	if err != nil {
 		return nil, err
 	}
@@ -31,6 +37,26 @@ func workflowGraph(root, name string) (*graph.Graph, error) {
 			return nil, fmt.Errorf("workflow %s: node %s is a %s node; factory run runs agent nodes only", g.Name, n.ID, n.Kind)
 		}
 	}
+	return g, nil
+}
+
+// loadVariant loads the variant of the workflow picked for id, named as the workflow with Variant set,
+// or the workflow itself when it has no variants.
+func loadVariant(root, name string, id api.TicketID) (*graph.Graph, error) {
+	wf := filepath.Base(name)
+	if name == "" {
+		wf = graph.DefaultWorkflow
+	}
+	files := graph.VariantFiles(root, wf)
+	if len(files) == 0 {
+		return loadWorkflow(root, name)
+	}
+	v := ledger.PickVariant(string(id), slices.Sorted(maps.Keys(files)))
+	g, err := graph.Load(files[v])
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", files[v], err)
+	}
+	g.Name, g.Variant = wf, v
 	return g, nil
 }
 
@@ -57,7 +83,7 @@ func stagesFor(cfg config.Config) (*core.Stages, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &core.Stages{Graph: func(name string) (*graph.Graph, error) { return workflowGraph(".", name) }, Checkpoints: cp}
+	s := &core.Stages{Graph: func(name string, id api.TicketID) (*graph.Graph, error) { return workflowGraph(".", name, id) }, Checkpoints: cp}
 	if cfg.Models[studentTier] != "" && cfg.Models[teacherTier] != "" {
 		s.Policy = tutor.Policy{Student: studentTier, Teacher: teacherTier, MaxStudentAttempts: 2, TeacherVerifies: true}
 	}

@@ -107,7 +107,7 @@ func TestLoopWritesVerifyMarkerWithGates(t *testing.T) {
 	t.Cleanup(func() { _ = st.Close() })
 	obs, clk := porttest.NewObserver(), &loopClock{t: loopT0}
 	c, err := core.New(core.Deps{Tracker: tr, Dispatcher: porttest.NewDispatcher(2), Observer: obs, Store: st, Meter: meter.New(meter.Budgets{}, clk.Now), Queue: nopQueue{}, Clock: clk,
-		Stages:  &core.Stages{Graph: func(string) (*graph.Graph, error) { return g, nil }},
+		Stages:  &core.Stages{Graph: func(string, api.TicketID) (*graph.Graph, error) { return g, nil }},
 		OnError: func(err error) { t.Errorf("loop error: %v", err) }},
 		core.Config{Reconcile: reconcile.Config{Tick: time.Second, MaxConcurrent: 2}})
 	if err != nil {
