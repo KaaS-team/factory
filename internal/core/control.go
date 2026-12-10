@@ -80,7 +80,11 @@ func (c *Core) start(ctx context.Context, t api.Ticket, attempt int) (api.Sessio
 	if err != nil {
 		return api.Session{}, err
 	}
-	text, err := brief.Text(t.Title, t.Body)
+	comments, err := brief.Comments(ctx, c.d.Tracker, t.ID)
+	if err != nil {
+		return api.Session{}, err
+	}
+	text, err := brief.Text(t.Title, t.Body, comments)
 	if err != nil {
 		return api.Session{}, err
 	}
@@ -271,7 +275,7 @@ func (c *Core) HandOff(ctx context.Context, id api.TicketID, to, note string) er
 
 // QueueFollowup writes the message into the ticket's thread, where the next attempt's brief reads it.
 func (c *Core) QueueFollowup(ctx context.Context, id api.TicketID, message string) error {
-	if err := c.d.Tracker.Comment(ctx, id, "Follow-up: "+message); err != nil {
+	if err := c.d.Tracker.Comment(ctx, id, brief.FollowupPrefix+message); err != nil {
 		return err
 	}
 	c.hub.emit(KindFollowup, id, map[string]any{"message": message})

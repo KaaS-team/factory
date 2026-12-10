@@ -57,6 +57,30 @@ func (t *Tracker) Comments(ctx context.Context, id api.TicketID) ([]string, erro
 	return out, nil
 }
 
+// OwnComments returns the bodies of the issue's comments the tracker's own login wrote, oldest first,
+// so a follow-up anyone else posts never reaches a brief (api.OwnComments).
+func (t *Tracker) OwnComments(ctx context.Context, id api.TicketID) ([]string, error) {
+	n, err := number(id)
+	if err != nil {
+		return nil, err
+	}
+	cs, err := t.comments(ctx, n)
+	if err != nil {
+		return nil, err
+	}
+	self, err := t.self(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, c := range cs {
+		if c.GetUser().GetLogin() == self {
+			out = append(out, c.GetBody())
+		}
+	}
+	return out, nil
+}
+
 // markerTrusted reports whether c may be read: true for a comment with no queue marker, and for a
 // marker comment only when the tracker's own login wrote it.
 func (t *Tracker) markerTrusted(ctx context.Context, c *gogithub.IssueComment) (bool, error) {
