@@ -101,7 +101,8 @@ var specs = []spec{
 	{key: "sandbox_runtime", kind: kString, def: ""},
 	// route_by_size picks a brief's model from the ticket's size (internal/route) when nothing else set one.
 	{key: "route_by_size", kind: kBool, def: false},
-	// spec_approval makes `factory run` start only tickets a person labelled spec-approved (internal/intake).
+	// spec_approval makes `factory run` start only tickets a person labelled spec-approved, and only while
+	// their title and body match the hash recorded at approval (internal/intake).
 	{key: "spec_approval", kind: kBool, ceil: ceilTrue, def: false},
 	{key: "trust.min_role", kind: kRole, ceil: ceilFloor, def: "write"},
 	{key: "trust.allow", kind: kList, def: []string{}},

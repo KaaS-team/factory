@@ -109,6 +109,32 @@ func (t *Tracker) labeledAt(ctx context.Context, n int, label string) (time.Time
 	}
 }
 
+// LabeledBy returns the login that last added label to ticket id, from its timeline. It is the
+// intake.LabelActor the spec approval gate records as the approver.
+func (t *Tracker) LabeledBy(ctx context.Context, id api.TicketID, label string) (string, error) {
+	n, err := number(id)
+	if err != nil {
+		return "", err
+	}
+	opts := &gogithub.ListOptions{PerPage: 100}
+	who := ""
+	for {
+		evs, resp, err := t.client.Issues.ListIssueTimeline(ctx, t.owner, t.repo, n, opts)
+		if err != nil {
+			return "", fmt.Errorf("github tracker: timeline of %d: %w", n, err)
+		}
+		for _, e := range evs {
+			if e.GetEvent() == "labeled" && e.GetLabel().GetName() == label {
+				who = e.GetActor().GetLogin()
+			}
+		}
+		if resp.NextPage == 0 {
+			return who, nil
+		}
+		opts.Page = resp.NextPage
+	}
+}
+
 // enqueuedAt returns when the first queue marker the tracker's own login wrote was commented on issue
 // n, and false when there is none.
 // The in-review label is shared by done and queued tickets, so the marker is what says a ticket is queued.

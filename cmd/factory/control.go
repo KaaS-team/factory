@@ -104,6 +104,7 @@ const (
 	dbPath             = ".factory/cache/factory.db"
 	stepLogDir         = ".factory/cache/steps"
 	checkpointPath     = ".factory/cache/checkpoints.db"
+	specApprovalsPath  = ".factory/state/spec-approvals.json"
 )
 
 // trackers is one row per tracker adapter. The key is the value of the `tracker` config key.
@@ -505,7 +506,11 @@ func buildDeps(c config.Config) (core.Deps, error) {
 		return core.Deps{}, err
 	}
 	disp = shadow.Wrap(disp, c, shadow.NewFileWriter(shadow.DefaultPath), shadow.WithTracker(trk))
-	disp = intake.RequireSpecApproval(disp, trk, c.SpecApproval)
+	approvals, err := intake.OpenFileApprovals(specApprovalsPath)
+	if err != nil {
+		return core.Deps{}, err
+	}
+	disp = intake.RequireSpecApproval(disp, trk, approvals, c.SpecApproval)
 	st, err := openStore()
 	if err != nil {
 		return core.Deps{}, err
