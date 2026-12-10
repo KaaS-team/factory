@@ -12,7 +12,6 @@ import (
 	"github.com/KaaS-team/factory/internal/meter"
 	spendcap "github.com/KaaS-team/factory/internal/meter/cap"
 	"github.com/KaaS-team/factory/internal/reconcile"
-	"github.com/KaaS-team/factory/internal/route"
 )
 
 // Board returns the whole orchestrator state: claimed tickets, ready ones and the merge queue.
@@ -102,13 +101,9 @@ func (c *Core) start(ctx context.Context, t api.Ticket, attempt int) (api.Sessio
 	return s, nil
 }
 
-// route sets the brief's model from the ticket's size when Config.RouteBySize is on. A model the
-// brief already has (a workflow tier) is kept.
+// route sets the brief's model from Config.Route (internal/route resolves it).
 func (c *Core) route(b api.Brief, t api.Ticket) api.Brief {
-	if !c.cfg.RouteBySize {
-		return b
-	}
-	return route.Brief(b, t)
+	return c.cfg.Route.Resolve(b, t)
 }
 
 // Dispatch starts attempt 1 of a ticket now, whatever the slot count.

@@ -172,14 +172,14 @@ func TestRunWalksDefaultGraph(t *testing.T) {
 	cfg := map[string]string{".factory/config.json": tierConfig}
 	t.Run("pass", func(t *testing.T) {
 		got := steps(runStages(t, cfg, tk, 0, api.PhaseDone))
-		want := []step{{"build", 1, "small"}, {"verify", 2, "large"}}
+		want := []step{{"build", 1, "s"}, {"verify", 2, "l"}}
 		if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] {
 			t.Fatalf("briefs %+v, want %+v", got, want)
 		}
 	})
 	t.Run("verify fail goes back to build", func(t *testing.T) {
 		got := steps(runStages(t, cfg, tk, 1, api.PhaseDone))
-		want := []step{{"build", 1, "small"}, {"verify", 2, "large"}, {"build", 3, "small"}, {"verify", 4, "large"}}
+		want := []step{{"build", 1, "s"}, {"verify", 2, "l"}, {"build", 3, "s"}, {"verify", 4, "l"}}
 		if len(got) != len(want) {
 			t.Fatalf("briefs %+v, want %+v", got, want)
 		}
@@ -191,7 +191,7 @@ func TestRunWalksDefaultGraph(t *testing.T) {
 	})
 	t.Run("student budget spent builds on the large tier", func(t *testing.T) {
 		got := steps(runStages(t, cfg, tk, 2, api.PhaseDone))
-		if len(got) != 6 || got[4] != (step{"build", 5, "large"}) {
+		if len(got) != 6 || got[4] != (step{"build", 5, "l"}) {
 			t.Fatalf("briefs %+v, want the third build on large", got)
 		}
 	})
@@ -209,12 +209,13 @@ func TestRunWalksDefaultGraph(t *testing.T) {
 	})
 }
 
-// TestRunHonorsRepoWorkflow: a pinned node tier wins over the tutor, and a repo file replaces the default.
+// TestRunHonorsRepoWorkflow: a pinned node tier wins over the tutor and runs on its models.<tier> model,
+// and a repo file replaces the default.
 func TestRunHonorsRepoWorkflow(t *testing.T) {
 	wf := "name: issue-to-pr\nsteps:\n  build:\n    uses: build\n    next: verify\n    tier: large\n  verify:\n    uses: verify\n    tier: small\n    reject: build\n"
 	got := steps(runStages(t, map[string]string{".factory/config.json": tierConfig, ".factory/workflows/issue-to-pr.yml": wf},
 		api.Ticket{ID: "2", Title: "two", Body: "## Acceptance\n- AC-1: it works\n", Repo: "a/b"}, 0, api.PhaseDone))
-	if len(got) != 2 || got[0] != (step{"build", 1, "large"}) || got[1] != (step{"verify", 2, "small"}) {
+	if len(got) != 2 || got[0] != (step{"build", 1, "l"}) || got[1] != (step{"verify", 2, "s"}) {
 		t.Fatalf("briefs %+v, want pinned tiers", got)
 	}
 	// A ticket may name its workflow; a repo file of that name is used.
