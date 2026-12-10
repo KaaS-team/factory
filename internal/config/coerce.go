@@ -28,6 +28,8 @@ func coerce(sp spec, raw any) (any, error) {
 		return coerceOneOf(raw, roles)
 	case kRisk:
 		return coerceOneOf(raw, risks)
+	case kShadowMode:
+		return coerceOneOf(raw, ShadowModes())
 	}
 	return nil, fmt.Errorf("unsupported kind")
 }

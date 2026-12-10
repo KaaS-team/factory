@@ -34,6 +34,7 @@ const (
 	kBool
 	kRisk
 	kRole
+	kShadowMode
 )
 
 // ceiling is how an org value bounds the layers below it.
@@ -64,7 +65,8 @@ var risks = []string{"low", "medium", "high"}
 // roles lists the repository roles from least to most access.
 var roles = []string{"read", "triage", "write", "maintain", "admin"}
 
-// specs is the one table of keys. Keys under "models." are open: any tier name is a string.
+// specs is the one table of keys. Keys under "models." are open: any tier name is a string. Keys
+// under "shadow_modes." are open too: any workflow name, valued off, observe or on.
 var specs = []spec{
 	{key: "repo", kind: kString, def: ""},
 	{key: "tracker", kind: kString, def: "github"},
@@ -96,6 +98,7 @@ var specs = []spec{
 	{key: "auto_merge", kind: kBool, ceil: ceilFalse, def: false},
 	{key: "auto_merge_max_risk", kind: kRisk, ceil: ceilRisk, def: "low"},
 	{key: "requester_cannot_approve", kind: kBool, ceil: ceilTrue, def: true},
+	// shadow is the legacy global switch: true means every workflow observes (ShadowMode).
 	{key: "shadow", kind: kBool, ceil: ceilForceTrue, def: false},
 	{key: "sandbox", kind: kBool, ceil: ceilTrue, def: true},
 	{key: "sandbox_runtime", kind: kString, def: ""},
@@ -157,7 +160,7 @@ var policyAlias = map[string]string{
 	"policy.protected_paths":                    "protected_paths",
 }
 
-// lookup finds the spec of a key, including the open "models.<tier>" keys.
+// lookup finds the spec of a key, including the open "models.<tier>" and "shadow_modes.<workflow>" keys.
 func lookup(key string) (spec, bool) {
 	for _, s := range specs {
 		if s.key == key {
@@ -166,6 +169,9 @@ func lookup(key string) (spec, bool) {
 	}
 	if tier, ok := strings.CutPrefix(key, "models."); ok && tier != "" && !strings.Contains(tier, ".") {
 		return spec{key: key, kind: kString}, true
+	}
+	if wf, ok := strings.CutPrefix(key, "shadow_modes."); ok && wf != "" && !strings.Contains(wf, ".") {
+		return spec{key: key, kind: kShadowMode}, true
 	}
 	return spec{}, false
 }
