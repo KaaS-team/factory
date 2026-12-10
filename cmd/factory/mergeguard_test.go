@@ -180,7 +180,7 @@ func guardedRun(t *testing.T, c config.Config, hub *guardHub) []attention.Item {
 	if hub.label != gh.LabelNeedsHuman {
 		t.Fatalf("issue label = %q, want %s", hub.label, gh.LabelNeedsHuman)
 	}
-	items, err := withAttention(nil).(attention.Lister).Open(context.Background())
+	items, err := withObserve(nil, nil).(attention.Lister).Open(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -194,7 +194,7 @@ func TestRunQueueOffModeAsksNobody(t *testing.T) {
 	if _, err := q.Run(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	items, err := withAttention(nil).(attention.Lister).Open(context.Background())
+	items, err := withObserve(nil, nil).(attention.Lister).Open(context.Background())
 	if err != nil || len(items) != 0 || hub.label != gh.LabelInReview {
 		t.Fatalf("inbox %+v, label %q, err %v: want nothing raised and the ticket still queued", items, hub.label, err)
 	}
