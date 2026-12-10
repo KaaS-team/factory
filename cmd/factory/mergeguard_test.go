@@ -279,7 +279,7 @@ func TestRunQueueVerifiesBuildReport(t *testing.T) {
 		if _, err := queueHub(t, cc, hub).Run(context.Background()); err != nil {
 			t.Fatal(err)
 		}
-		items, err := withAttention(nil).(attention.Lister).Open(context.Background())
+		items, err := withObserve(nil, nil).(attention.Lister).Open(context.Background())
 		if err != nil || len(items) != 0 || !hub.observed || hub.label != gh.LabelInReview {
 			t.Fatalf("inbox %+v, observed %v, label %q, err %v: want the PR past the guard", items, hub.observed, hub.label, err)
 		}
