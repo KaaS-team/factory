@@ -11,8 +11,9 @@ import (
 )
 
 // Facts reads what the landing guard needs about one queued PR from GitHub: the changed files and
-// their line counts, whether the head's commit statuses and check runs are all green, and the PR's
-// web URL. protected is the charter's protected paths.
+// their line counts, whether the head's commit statuses and check runs are all green, the goal and
+// build report the proof check verifies, and the PR's web URL. protected is the charter's protected
+// paths.
 type Facts struct {
 	Client      *gogithub.Client
 	Owner, Repo string
@@ -36,8 +37,16 @@ func (f Facts) Read(ctx context.Context, e mergeq.Entry) (mergeq.Facts, error) {
 	if err != nil {
 		return mergeq.Facts{}, err
 	}
+	ev := proof.Evidence{GateKnown: known, GateGreen: green}
+	g, report, has, _, err := f.goal(ctx, e.ID)
+	if err != nil {
+		return mergeq.Facts{}, err
+	}
+	if has {
+		ev.Goal, ev.Report = &g, report
+	}
 	return mergeq.Facts{
-		Proof:     proof.Evidence{GateKnown: known, GateGreen: green},
+		Proof:     ev,
 		Change:    risk.Change{Files: files},
 		Protected: f.Protected,
 		Link:      pr.GetHTMLURL(),

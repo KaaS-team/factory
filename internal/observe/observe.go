@@ -4,6 +4,8 @@ package observe
 import (
 	"context"
 	"fmt"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/KaaS-team/factory/internal/api"
@@ -49,8 +51,24 @@ func WorkBranch(id api.TicketID, attempt int) string {
 	return fmt.Sprintf("factory/%s-a%d", id, attempt)
 }
 
+// TicketOfWorkBranch is WorkBranch backwards: the ticket a work branch belongs to.
+func TicketOfWorkBranch(name string) (api.TicketID, bool) {
+	rest, ok := strings.CutPrefix(name, "factory/")
+	i := strings.LastIndex(rest, "-a")
+	if !ok || i <= 0 {
+		return "", false
+	}
+	if n, err := strconv.Atoi(rest[i+2:]); err != nil || n < 1 {
+		return "", false
+	}
+	return api.TicketID(rest[:i]), true
+}
+
 // ReportBranch is the branch a session pushes its report to.
 func ReportBranch(id api.TicketID) string { return "report/" + string(id) }
+
+// ReportFile is the build report's file name on the report branch.
+const ReportFile = "report.md"
 
 // Observe describes the ticket's attempt from the work branch, the report branch, the PR and its checks.
 func (o *Observer) Observe(ctx context.Context, id api.TicketID, attempt int) (api.Observation, error) {

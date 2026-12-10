@@ -51,6 +51,10 @@ HEAD: <full sha you pushed, checked with git ls-remote>
 <one or two sentences>
 ## Acceptance
 - <line> -> <test name> -> done | blocked (why)
+## Goal and checkpoints
+<each Goal and Checkpoints row of the brief, ticked and answered; verify holds the merge otherwise>
+- [x] AC-<n>: <line> | test: <test name>
+- [x] <checkpoint id>: <answer, or none>
 ## API change requests
 <each, or none>
 ## Files outside my area

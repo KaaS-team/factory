@@ -17,6 +17,7 @@ var reportHeadings = []string{
 	"HEAD:",
 	"## Summary",
 	"## Acceptance",
+	"## Goal and checkpoints",
 	"## API change requests",
 	"## Files outside my area",
 	"## Gate evidence",
