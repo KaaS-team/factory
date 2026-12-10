@@ -31,3 +31,15 @@ func TestWrap(t *testing.T) {
 		t.Fatalf("calls=%d records=%+v", inner.calls, w.recs)
 	}
 }
+
+// TestWrapPerWorkflowKeepsOptions: an observe workflow's dispatcher gets the options Wrap was given,
+// so with a tracker it reads the ticket to comment on it, and a missing ticket fails the dispatch.
+func TestWrapPerWorkflowKeepsOptions(t *testing.T) {
+	cfg := config.Config{ShadowModes: map[string]string{"docs": config.ShadowObserve}}
+	d := shadow.Wrap(porttest.NewDispatcher(1), cfg, &memWriter{}, shadow.WithTracker(porttest.NewTracker()))
+	b := brief("404", 1)
+	b.Workflow = "docs"
+	if _, err := d.Dispatch(context.Background(), b); err == nil {
+		t.Fatal("the tracker option did not reach the observe dispatcher")
+	}
+}
