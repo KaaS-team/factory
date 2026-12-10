@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"slices"
 
 	"github.com/KaaS-team/factory/internal/api"
 	"github.com/KaaS-team/factory/internal/dispatch/brief"
@@ -73,7 +74,7 @@ func (l loopTracker) Name() string { return l.c.d.Tracker.Name() }
 
 // Ready lists unfinished tickets: the tracker's ready tickets plus, when it
 // implements api.Lister, the ones already claimed, so running work is not
-// mistaken for finished work.
+// mistaken for finished work. The ask pass's tickets are left out: they are answered, never built.
 func (l loopTracker) Ready(ctx context.Context) ([]api.Ticket, error) {
 	ts, err := l.c.d.Tracker.Ready(ctx)
 	if err != nil {
@@ -94,6 +95,7 @@ func (l loopTracker) Ready(ctx context.Context) ([]api.Ticket, error) {
 			}
 		}
 	}
+	ts = slices.DeleteFunc(ts, func(t api.Ticket) bool { return l.c.asks[t.ID] })
 	for _, t := range ts {
 		l.c.tickets[t.ID] = t
 		l.c.report(l.c.d.Store.PutTicket(ctx, t))

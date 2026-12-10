@@ -78,6 +78,9 @@ type Deps struct {
 	// EndRun writes a finished run's ledger line (spend.EndRun) with its workflow, prompt variant and
 	// the outcome repo state gave it. Nil writes none.
 	EndRun func(context.Context, spend.RunEnd) error
+	// Ask answers the tickets an observe.AskTracker lists as asks, in place of a build. Nil leaves
+	// ask tickets to the tracker's ready list like any other.
+	Ask Asker
 }
 
 // Diffs reads the unified diff of one attempt's branch against its base.
@@ -113,6 +116,8 @@ type Core struct {
 	tickets  map[api.TicketID]api.Ticket // last read of each ticket, for prompt templates
 	briefs   map[api.TicketID]api.Brief  // last brief dispatched for each ticket, for its ledger line
 	parked   map[api.TicketID]bool       // handed to a human; still scanned for /factory commands
+	asks     map[api.TicketID]bool       // the ask tickets of the last ask pass; never dispatched
+	answered map[api.TicketID]bool       // ask tickets whose answer is posted but not yet closed
 }
 
 var _ api.Control = (*Core)(nil)
@@ -162,6 +167,7 @@ func New(d Deps, cfg Config) (*Core, error) {
 		lastObs: map[api.TicketID]api.Observation{}, sessions: map[api.TicketID]api.Session{},
 		warned: map[api.TicketID]bool{}, parked: map[api.TicketID]bool{}, stages: map[api.TicketID]*stageRun{}, tickets: map[api.TicketID]api.Ticket{},
 		briefs: map[api.TicketID]api.Brief{},
+		asks: map[api.TicketID]bool{}, answered: map[api.TicketID]bool{},
 	}
 	if d.Output != nil {
 		d.Output.Connect(c.publishOutput)
@@ -201,6 +207,7 @@ func (c *Core) Tick(ctx context.Context) {
 	}
 	c.recover(ctx)
 	c.chatops(ctx)
+	c.askPass(ctx)
 	c.meterPass(ctx)
 	reconcile.Tick(ctx, c.reconcileDeps(), &c.state, c.cfg.Reconcile)
 	if ctx.Err() != nil {
