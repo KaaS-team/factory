@@ -4,7 +4,6 @@
 package e2e
 
 import (
-	"context"
 	"strings"
 	"testing"
 	"time"
@@ -58,14 +57,20 @@ type outcome struct {
 	tree   string
 }
 
+// uninterruptedSteps is how many loop steps the scenario takes without a restart. The loop runs on
+// the fake clock, so this is the factory's budget; wall time is the machine's (each gate run builds
+// and tests the tiny module), and a wall-clock budget failed on loaded machines with steps unchanged.
+const uninterruptedSteps = 9
+
+// runScenario has no wall-clock deadline of its own: stepLimit bounds the loop, gate.Run bounds each
+// gate, and go test -timeout bounds a hang.
 func runScenario(t *testing.T, restartAt int) outcome {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	t.Cleanup(cancel)
 	start := time.Now()
-	w := newWorld(t, ctx, scenario())
+	w := newWorld(t, t.Context(), scenario())
 	steps := w.run(restartAt)
 	o := outcome{w: w, steps: steps, took: time.Since(start), phases: map[api.TicketID]api.Phase{}}
+	t.Logf("restart at step %d: finished in %d steps, %s wall", restartAt, steps, o.took.Round(time.Millisecond))
 	for id, p := range w.trk.Phases {
 		o.phases[id] = p
 	}
@@ -77,19 +82,29 @@ func runScenario(t *testing.T, restartAt int) outcome {
 func mainGate(t *testing.T, w *world) gate.Result {
 	t.Helper()
 	dir := t.TempDir() + "/final"
-	w.git(w.root, "clone", "-q", w.origin, dir)
+	if out, err := w.gitTry(w.root, "clone", "-q", w.origin, dir); err != nil {
+		t.Fatalf("clone main: %v\n%s", err, out)
+	}
 	return gate.Run(w.ctx, gate.Spec{Command: "sh ./gates.sh", Dir: dir, Timeout: 60 * time.Second, Env: []string{"GOPROXY=off", "CGO_ENABLED=0"}})
 }
 
-// TestFiveTicketsTwoSlotsBisectTheBroken covers Symphony 8.3 (slots), 7.4 (completion read from
+// TestFiveTicketScenario runs the uninterrupted scenario once and judges it three ways; the restart
+// sub-tests compare their own runs with it. Running it once per check tripled the gate runs.
+func TestFiveTicketScenario(t *testing.T) {
+	base := runScenario(t, 0)
+	if base.steps != uninterruptedSteps {
+		t.Errorf("uninterrupted run took %d steps, want %d", base.steps, uninterruptedSteps)
+	}
+	t.Run("two slots bisect the broken", func(t *testing.T) { checkBisect(t, base) })
+	t.Run("overlapping files never run together", func(t *testing.T) { checkOverlap(t, base) })
+	t.Run("store rebuild mid run ends in the same state", func(t *testing.T) { checkRebuild(t, base) })
+}
+
+// checkBisect covers Symphony 8.3 (slots), 7.4 (completion read from
 // git) and the merge queue bisect: four tickets merge, the broken one goes to needs-human with the
 // gate log, and main's gate passes at the end.
-func TestFiveTicketsTwoSlotsBisectTheBroken(t *testing.T) {
-	o := runScenario(t, 0)
+func checkBisect(t *testing.T, o outcome) {
 	w := o.w
-	if o.took >= 30*time.Second {
-		t.Errorf("run took %s, the budget is 30s", o.took)
-	}
 	want := map[api.TicketID]api.Phase{"t1": api.PhaseMerged, "t2": api.PhaseNeedsHuman, "t3": api.PhaseMerged, "t4": api.PhaseMerged, "t5": api.PhaseMerged}
 	for id, p := range want {
 		if o.phases[id] != p {
@@ -124,7 +139,10 @@ func TestFiveTicketsTwoSlotsBisectTheBroken(t *testing.T) {
 	if _, err := w.gitTry(w.origin, "cat-file", "-e", "main:b.go"); err == nil {
 		t.Error("main holds the broken b.go")
 	}
-	shared := w.git(w.origin, "show", "main:shared.go")
+	shared, err := w.gitTry(w.origin, "show", "main:shared.go")
+	if err != nil {
+		t.Fatalf("show main:shared.go: %v\n%s", err, shared)
+	}
 	if !strings.Contains(shared, "Double") || !strings.Contains(shared, "Triple") {
 		t.Errorf("shared.go lost a ticket's change:\n%s", shared)
 	}
@@ -166,10 +184,9 @@ func spans(events []string) map[api.TicketID]*span {
 	return out
 }
 
-// TestOverlappingFilesNeverRunTogether covers Symphony 8.2 and 8.3: two tickets whose Files overlap
+// checkOverlap covers Symphony 8.2 and 8.3: two tickets whose Files overlap
 // are never in flight at once (from dispatch until the work is merged), and no more than two run.
-func TestOverlappingFilesNeverRunTogether(t *testing.T) {
-	o := runScenario(t, 0)
+func checkOverlap(t *testing.T, o outcome) {
 	tickets := scenario()
 	sp := spans(o.w.events)
 	overlapping := 0
@@ -208,14 +225,13 @@ func TestOverlappingFilesNeverRunTogether(t *testing.T) {
 	}
 }
 
-// TestStoreRebuildMidRunEndsInTheSameState covers Symphony 14.3 and 7.4: killing the store file and
+// checkRebuild covers Symphony 14.3 and 7.4: killing the store file and
 // the in-memory state at a step, then rebuilding from git and the tracker, ends where an
 // uninterrupted run ends. Restarts land before a first observe (2), with a queue waiting while a
 // ticket waits for its overlapping predecessor to merge (6), and with the last ticket queued (9). A
 // restart step runs two ticks (recover, then act), so it may finish in fewer steps; only the final
 // state is compared.
-func TestStoreRebuildMidRunEndsInTheSameState(t *testing.T) {
-	base := runScenario(t, 0)
+func checkRebuild(t *testing.T, base outcome) {
 	for _, tc := range []struct {
 		name      string
 		restartAt int
