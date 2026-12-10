@@ -43,7 +43,7 @@ before every push. It must end with zero errors and zero warnings.
 | `ee` | enterprise code, its own licence |
 | `ee/contract` | the Apache-2.0 enterprise contracts; see `docs/cloud/README.md` |
 | `internal/cidrift` | the staged `ci/` vs `.github/workflows` comparison |
-| `tools/ratchet`, `tools/cidrift`, `tools/gate`, `tools/prcheck`, `tools/doccheck`, `tools/reach` | repo checks |
+| `tools/ratchet`, `tools/cidrift`, `tools/gate`, `tools/prcheck`, `tools/doccheck`, `tools/reach`, `tools/mutation` | repo checks; `tools/mutation` proves the verify gate rejects each deliberate deviation |
 | `packs`, `template`, `evals` | pack, skill and eval data |
 | `docs` | guides; `docs/demo` holds demo output |
 
