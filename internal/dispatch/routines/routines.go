@@ -2,9 +2,11 @@
 // through the routines HTTP API: it creates a disabled trigger with no
 // schedule, runs it, and watches the session.
 //
-// Request and response bodies are this package's assumption, not confirmed
-// live: on 2026-12-03 (#760) these paths answered 401 unauthenticated, not 404,
-// but no credentialed fixtures exist yet, so operators should run "local".
+// Confirmed live on 2026-12-10 (#760), with sanitized replies in testdata/live: a
+// single trigger comes back wrapped as {"trigger": {...}}, and a trigger's runs as
+// {"data": [{id, title, status, worker_status, url, ...}], "next_cursor"}. Not
+// confirmed: the request bodies, the URL paths, bearer auth, the reply to a run and
+// any usage fields, so operators should still run "local".
 package routines
 
 import (
@@ -96,6 +98,24 @@ func (d *Dispatcher) Caps() api.Caps {
 type trigger struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
+}
+
+// UnmarshalJSON reads a trigger bare or wrapped as {"trigger": {...}}, the shape the live
+// API returns for a single trigger (testdata/live/trigger_get.json).
+func (t *trigger) UnmarshalJSON(b []byte) error {
+	type plain trigger
+	var w struct {
+		plain
+		Trigger *plain `json:"trigger"`
+	}
+	if err := json.Unmarshal(b, &w); err != nil {
+		return err
+	}
+	*t = trigger(w.plain)
+	if w.Trigger != nil {
+		*t = trigger(*w.Trigger)
+	}
+	return nil
 }
 
 type session struct {
