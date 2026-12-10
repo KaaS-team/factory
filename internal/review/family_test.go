@@ -32,6 +32,8 @@ func TestOtherFamily(t *testing.T) {
 		{"claude", []string{"claude", "codex", "gemini"}, "codex"},
 		{"claude", []string{"claude", "opencode", "gemini"}, "gemini"}, // opencode has no fixed family
 		{"codex", []string{"codex-acp", "claude"}, "claude"},           // codex-acp is the same family
+		{"codex", []string{"gemini", "claude"}, "claude"},              // a non-Claude builder gets claude first
+		{"gemini", []string{"codex", "claude"}, "claude"},
 		{"gemini", []string{"gemini"}, ""},
 		{"opencode", []string{"claude", "codex"}, ""}, // an unknown builder family is refused
 	} {

@@ -30,11 +30,17 @@ const checksDir = ".factory/checks"
 // reviewAgent is the agent each check runs under; tests replace it.
 var reviewAgent review.Agent = claudeAgent{bin: "claude"}
 
-// reviewBuilder is the agent name behind reviewAgent, the family a --second reviewer must differ from.
-const reviewBuilder = "claude"
+// builderAgent is the agent that builds a change: the first configured agent, else claude. The
+// local dispatcher runs its stages on it, and a --second reviewer must come from another family.
+func builderAgent(agents []string) string {
+	if len(agents) > 0 && agents[0] != "" {
+		return agents[0]
+	}
+	return "claude"
+}
 
-// secondReviewer picks the --second reviewer: a fresh, read-only session of the first installed agent
-// outside the builder's model family. Tests replace it.
+// secondReviewer picks the --second reviewer: a fresh, read-only session of an installed agent
+// outside the builder's model family, claude first for a non-Claude builder. Tests replace it.
 var secondReviewer = func(builder string) (review.Agent, error) {
 	var installed []string
 	for _, f := range agent.Detect(exec.LookPath) {
@@ -133,8 +139,11 @@ func reviewCmd() *cobra.Command {
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			var budget float64
-			if l, err := loadConfig(nil); err == nil {
+			var agents []string
+			l, cfgErr := loadConfig(nil)
+			if cfgErr == nil {
 				budget = l.Config.Budgets.Node
+				agents = l.Config.Agents
 			}
 			first := reviewAgent
 			if c, ok := first.(claudeAgent); ok {
@@ -143,8 +152,11 @@ func reviewCmd() *cobra.Command {
 			}
 			run := review.Runner{Repo: ".", Source: packSource{repo: "."}, Agent: first, Base: base, Timeout: timeout, RulesPath: os.Getenv("FACTORY_REVIEW_RULES")}
 			if second {
+				if cfgErr != nil { // without the config the builder is unknown, and guessing claude is the bug
+					return fmt.Errorf("review --second: reading the agents config: %w", cfgErr)
+				}
 				var err error
-				if run.Second, err = secondReviewer(reviewBuilder); err != nil {
+				if run.Second, err = secondReviewer(builderAgent(agents)); err != nil {
 					return err
 				}
 			}
