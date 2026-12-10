@@ -101,6 +101,7 @@ func fakeCodex(args []string, in *os.File) int {
 		_ = enc.Encode(map[string]any{"type": "turn.failed", "error": map[string]string{"message": "usage limit"}})
 		return 0 // the event alone must fail the run
 	}
+	_ = enc.Encode(map[string]any{"type": "error", "message": "stream disconnected, retrying"})
 	_ = enc.Encode(map[string]any{"type": "turn.completed", "usage": map[string]int{"input_tokens": 1, "output_tokens": 1}})
 	return 0
 }
