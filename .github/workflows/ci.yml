@@ -17,7 +17,9 @@ jobs:
   # Branch protection on main requires this job id.
   push:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # `just check` runs the suite with -race, then again with -tags ee: green runs took up to 10.0 minutes
+    # and a 10 minute limit cancelled #876 twice.
+    timeout-minutes: 15
     steps:
       # Full history, so the pull request checks below can read every commit in the pull request.
       - uses: actions/checkout@v4
