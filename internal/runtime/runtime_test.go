@@ -234,7 +234,7 @@ func TestOpen(t *testing.T) {
 	}
 	t.Setenv(remote.EnvURL, "http://sandbox.test")
 	t.Setenv(remote.EnvToken, "t")
-	for _, n := range []string{runtime.Microsandbox, runtime.E2B} {
+	for _, n := range []string{runtime.Microsandbox, runtime.E2B, runtime.Remote} {
 		if _, err := runtime.Open(n); err != nil {
 			t.Fatalf("%s: %v", n, err)
 		}

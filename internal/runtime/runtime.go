@@ -35,18 +35,21 @@ const (
 	Docker       = "docker"
 	Microsandbox = "microsandbox"
 	E2B          = "e2b"
+	// Remote is the generic sandbox service, sandbox_runtime "remote". It runs through Start like
+	// the others, so a repo's setup file gives it a warm image too.
+	Remote = sandbox.BackendRemote
 )
 
-// Open returns the runtime called name. Microsandbox and E2B both use the remote client, which
-// reads FACTORY_SANDBOX_URL and FACTORY_SANDBOX_TOKEN.
+// Open returns the runtime called name. Microsandbox, E2B and Remote all use the remote client,
+// which reads FACTORY_SANDBOX_URL and FACTORY_SANDBOX_TOKEN.
 func Open(name string) (Runtime, error) {
 	switch name {
 	case Docker:
 		return remote.Docker{}, nil
-	case Microsandbox, E2B:
+	case Microsandbox, E2B, Remote:
 		return remote.FromEnv()
 	}
-	return nil, fmt.Errorf("runtime %q: want %s, %s or %s", name, Docker, Microsandbox, E2B)
+	return nil, fmt.Errorf("runtime %q: want %s, %s, %s or %s", name, Docker, Microsandbox, E2B, Remote)
 }
 
 // SetupFile is where the agent records how to prepare a box, relative to the repo root.
