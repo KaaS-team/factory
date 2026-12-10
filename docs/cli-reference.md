@@ -240,6 +240,17 @@ Start a session for a ticket now
 
 Check the tools and settings the factory needs
 
+## factory egress
+
+`factory egress [flags]`
+
+Start the session egress proxy with the egress.allow host allowlist from config
+
+| Flag | Type | Default | Description |
+|---|---|---|---|
+| `--ca-out` | string | `` | file to write the proxy CA certificate to (PEM) |
+| `--listen` | string | `127.0.0.1:3128` | address the proxy listens on |
+
 ## factory eval
 
 `factory eval [flags]`
