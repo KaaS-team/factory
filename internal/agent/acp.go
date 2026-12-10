@@ -69,9 +69,7 @@ func (a ACP) Run(ctx context.Context, req Request, emit func(Event)) (Result, er
 	if err := cmd.Start(); err != nil {
 		return Result{}, fmt.Errorf("agent %s: %w", a.ID, err)
 	}
-	s := &acpSession{w: in, perm: req.Permission, emit: emit, pending: map[int]chan rpcMsg{}}
-	go s.read(out)
-	res, err := s.turn(ctx, cwd, req)
+	res, err := a.Drive(ctx, out, in, cwd, req, emit)
 	_ = in.Close()
 	if err != nil {
 		_ = cmd.Process.Kill() // a protocol error leaves the agent waiting for input that never comes
@@ -83,6 +81,18 @@ func (a ACP) Run(ctx context.Context, req Request, emit func(Event)) (Result, er
 		return res, fmt.Errorf("agent %s: %w", a.ID, err)
 	}
 	return res, nil
+}
+
+// Drive runs one turn with an agent already started in ACP mode: r is its stdout, w its stdin and cwd
+// its absolute working directory. It reads r to EOF in the background and leaves w open. Run is Drive
+// on a process Run starts; the local dispatcher drives a process it started in its own sandbox.
+func (a ACP) Drive(ctx context.Context, r io.Reader, w io.Writer, cwd string, req Request, emit func(Event)) (Result, error) {
+	if err := check(a.Capabilities(), req); err != nil {
+		return Result{}, err
+	}
+	s := &acpSession{w: w, perm: req.Permission, emit: emit, pending: map[int]chan rpcMsg{}}
+	go s.read(r)
+	return s.turn(ctx, cwd, req)
 }
 
 // turn is the protocol exchange of one Run.
@@ -186,6 +196,10 @@ func (s *acpSession) send(m rpcMsg) error {
 // call sends a request and waits for its response, the read loop ending, or ctx.
 func (s *acpSession) call(ctx context.Context, method string, params, out any) error {
 	s.mu.Lock()
+	if s.readErr != nil { // the read loop has ended and would never answer
+		s.mu.Unlock()
+		return fmt.Errorf("%s: connection closed: %w", method, s.readErr)
+	}
 	s.next++
 	id, ch := s.next, make(chan rpcMsg, 1)
 	s.pending[id] = ch

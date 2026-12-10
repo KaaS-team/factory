@@ -17,8 +17,11 @@ import (
 	"github.com/KaaS-team/factory/pkg/sandbox"
 )
 
-// TestMain lets this test binary act as the jail helper the sandbox re-executes.
+// TestMain lets this test binary act as the jail helper the sandbox re-executes, and as a fake ACP agent.
 func TestMain(m *testing.M) {
+	if os.Getenv("FAKE_ACP") != "" {
+		os.Exit(fakeACPServer(os.Args[1:], os.Stdin, os.Stdout))
+	}
 	if err := sandbox.MaybeEnter(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
