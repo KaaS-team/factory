@@ -205,8 +205,27 @@ func TestCIDriftCheck(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, ".github/workflows/ci.yml"), []byte("new\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	r = ciDriftCheck(root)
+	if r.Status != statusWarn || !strings.Contains(r.Detail, "ci.yml (left behind)") || r.Fix != "delete ci/ci.yml" {
+		t.Fatalf("after copy, ci/ copy left behind: %+v", r)
+	}
+	if err := os.Remove(filepath.Join(root, "ci/ci.yml")); err != nil {
+		t.Fatal(err)
+	}
 	if r := ciDriftCheck(root); r.Status != statusPass {
-		t.Fatalf("after copy: %+v", r)
+		t.Fatalf("after copy and delete: %+v", r)
+	}
+	if err := os.WriteFile(filepath.Join(root, "ci/apply.yml"), []byte("name: apply\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if r := ciDriftCheck(root); r.Status != statusWarn || !strings.Contains(r.Fix, `add a "# cidrift: new" line to ci/apply.yml`) {
+		t.Fatalf("not live, no note: %+v", r)
+	}
+	if err := os.WriteFile(filepath.Join(root, "ci/apply.yml"), []byte("# cidrift: new\nname: apply\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if r := ciDriftCheck(root); r.Status != statusPass {
+		t.Fatalf("new with note: %+v", r)
 	}
 }
 

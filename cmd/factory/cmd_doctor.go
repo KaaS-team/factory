@@ -81,21 +81,41 @@ func workflowsCheck(root string) (checkRow, bool) {
 }
 
 // ciDriftCheck warns when a workflow staged in ci/ differs from its live copy in .github/workflows, the
-// state a cloud session leaves because it cannot push there. The fix is the copy a person makes.
+// state a cloud session leaves because it cannot push there, or when a moved ci/ copy was left behind.
 func ciDriftCheck(root string) checkRow {
 	ds, err := cidrift.Check(root)
 	if err != nil {
 		return checkRow{"ci-drift", statusFail, err.Error(), "make ci/ a readable directory of workflow files"}
 	}
-	if len(ds) == 0 {
+	var names, cp, rm, note []string
+	for _, d := range ds {
+		switch d.Kind {
+		case cidrift.New:
+			continue
+		case cidrift.Leftover:
+			rm = append(rm, "ci/"+d.Name)
+		case cidrift.NotLive:
+			note = append(note, "ci/"+d.Name)
+			cp = append(cp, "ci/"+d.Name)
+		default:
+			cp = append(cp, "ci/"+d.Name)
+		}
+		names = append(names, d.Name+" ("+string(d.Kind)+")")
+	}
+	if len(names) == 0 {
 		return checkRow{Name: "ci-drift", Status: statusPass, Detail: "staged ci/ files match the live ones"}
 	}
-	var names, cp []string
-	for _, d := range ds {
-		names = append(names, d.Name+" ("+string(d.Kind)+")")
-		cp = append(cp, "ci/"+d.Name)
+	var fix []string
+	if len(cp) > 0 {
+		fix = append(fix, "copy "+strings.Join(cp, " ")+" into .github/workflows and commit it locally")
 	}
-	return checkRow{"ci-drift", statusWarn, strings.Join(names, ", "), "copy " + strings.Join(cp, " ") + " into .github/workflows and commit it locally"}
+	if len(note) > 0 {
+		fix = append(fix, "or add a \""+cidrift.NewNote+"\" line to "+strings.Join(note, " "))
+	}
+	if len(rm) > 0 {
+		fix = append(fix, "delete "+strings.Join(rm, " "))
+	}
+	return checkRow{"ci-drift", statusWarn, strings.Join(names, ", "), strings.Join(fix, "; ")}
 }
 
 // dispatcherCheck fails when the configured dispatcher's prerequisite is missing: `claude` on PATH

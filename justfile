@@ -35,9 +35,9 @@ test:
 build:
     CGO_ENABLED=0 go build -o dist/factory ./cmd/factory
 
-# Reports drift between the staged ci/ workflows and the live ones; fails only when it cannot compare (use -strict to fail on drift).
+# Prints each staged ci/ workflow that differs from the live one with its diff lines; fails when a staged file is not live and has no "# cidrift: new" line, or a ci/ copy is left behind after the move.
 cidrift:
-    go run ./tools/cidrift
+    go run ./tools/cidrift -strict
 
 # Fails when a tracked file or gate step falls outside the impact map in .agents/repo.json.
 affected:

@@ -34,7 +34,7 @@ step_test() {
 }
 step_build() { CGO_ENABLED=0 go build -o dist/factory ./cmd/factory; }
 step_ratchet() { go run ./tools/ratchet; }
-step_cidrift() { go run ./tools/cidrift; }
+step_cidrift() { go run ./tools/cidrift -strict; }
 step_affected() { python3 scripts/kaas/check-affected.py --audit; }
 
 for s in ${1:-$STEPS}; do "step_$s"; done

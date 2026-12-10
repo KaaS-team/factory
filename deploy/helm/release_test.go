@@ -19,7 +19,7 @@ func read(t *testing.T, path string) string {
 	return string(b)
 }
 
-// releaseJobs parses the staged release workflow into job name -> the run scripts of its steps.
+// releaseJobs parses the release workflow (the staged ci/ copy when there is one) into job name -> the run scripts of its steps.
 func releaseJobs(t *testing.T) map[string]string {
 	t.Helper()
 	var wf struct {
@@ -30,7 +30,12 @@ func releaseJobs(t *testing.T) map[string]string {
 			} `yaml:"steps"`
 		} `yaml:"jobs"`
 	}
-	if err := yaml.Unmarshal([]byte(read(t, "../../ci/release.yml")), &wf); err != nil {
+	// A staged change in ci/ is the one to test; with none staged, the live workflow is.
+	path := "../../ci/release.yml"
+	if _, err := os.Stat(path); os.IsNotExist(err) {
+		path = "../../.github/workflows/release.yml"
+	}
+	if err := yaml.Unmarshal([]byte(read(t, path)), &wf); err != nil {
 		t.Fatal(err)
 	}
 	out := map[string]string{}
@@ -66,7 +71,7 @@ func TestReleasePushesTheImageTheChartPulls(t *testing.T) {
 	jobs := releaseJobs(t)
 	img, chart := jobs["image"], jobs["chart"]
 	if img == "" || chart == "" {
-		t.Fatalf("ci/release.yml needs image and chart jobs, has %v", keys(jobs))
+		t.Fatalf("release.yml needs image and chart jobs, has %v", keys(jobs))
 	}
 	for _, want := range []string{
 		`ver="${GITHUB_REF_NAME#v}"`, "image=" + v.Image.Repository + "\n", `"$image:$ver"`,

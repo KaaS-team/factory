@@ -1,4 +1,6 @@
 name: apply
+# cidrift: new
+# No .github/workflows/apply.yml yet: delete the line above when this file moves live.
 
 # The write half of propose and apply (#770). An agent session holds only a proposal token
 # (pkg/sandbox/egress KindProposal): it reads, comments and opens pull requests, but cannot push.
