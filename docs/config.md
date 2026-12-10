@@ -6,7 +6,7 @@ Layers, lowest to highest precedence: builtin, org, team, repo, env, flags.
 Each key is a path in `.factory/factory.yaml` and the variable `FACTORY_<KEY>` with dots as underscores.
 The flags layer has one key: `slots`, set by `factory run --slots`.
 Keys under `models.` are open: any tier name takes a string. A session's model is the first of: `models.stage_<node>` for its workflow stage, its tier through `models.<tier>`, `models.kind_<label>` for a ticket label, then with `route_by_size` on `models.small`, `models.medium` or `models.large` for the ticket's size, else the built-in size default.
-Keys under `shadow_modes.` are open: any workflow name takes `off`, `observe` or `on` (no entry is `on`). Observe records what the factory would do and makes no branch or pull request; off dispatches nothing. The legacy `shadow: true` means observe for every workflow.
+Keys under `shadow_modes.` are open: any workflow name takes `off`, `observe` or `on` (no entry is `on`). Observe records what the factory would do and makes no branch or pull request; off dispatches nothing. `factory run` refuses an `off` or `observe` entry that names no workflow in the repo. A layer below the org can only lower a mode (`off`, then `observe`, then `on`). The legacy `shadow: true` means observe for every workflow that is not off.
 
 | Key | Type | Default | Layer rule |
 |---|---|---|---|
