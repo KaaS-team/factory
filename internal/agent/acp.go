@@ -58,6 +58,7 @@ func (a ACP) Run(ctx context.Context, req Request, emit func(Event)) (Result, er
 	}
 	cmd := exec.CommandContext(ctx, a.Argv[0], a.Argv[1:]...)
 	cmd.Dir = cwd
+	cmd.Env = req.Env
 	in, err := cmd.StdinPipe()
 	if err != nil {
 		return Result{}, err

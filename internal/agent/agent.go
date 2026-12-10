@@ -35,6 +35,7 @@ type Request struct {
 	Prompt     string
 	Resume     string // an earlier Result.SessionID; empty starts a new session
 	Permission Permission
+	Env        []string // the agent process's environment; nil inherits the factory's
 }
 
 // EventKind names what an Event carries.

@@ -67,6 +67,7 @@ func (c Claude) Run(ctx context.Context, req Request, emit func(Event)) (Result,
 	argv := ClaudeHead(req.Prompt, req.Resume, claudeModes[req.Permission])
 	cmd := exec.CommandContext(ctx, c.Binary(), argv[1:]...)
 	cmd.Dir = req.Dir
+	cmd.Env = req.Env
 	out, err := cmd.StdoutPipe()
 	if err != nil {
 		return Result{}, err
