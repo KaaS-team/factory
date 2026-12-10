@@ -95,7 +95,7 @@ func parkedRigWith(t *testing.T, book *interrupt.Book) (*rig, *threadTracker, ma
 	}
 	t.Cleanup(func() { _ = st.Close() })
 	r.c, err = New(Deps{Tracker: tt, Dispatcher: briefDisp{r.disp, briefs}, Observer: r.obs, Store: st, Meter: r.m, Queue: r.mq, Clock: r.clk, Interrupts: book,
-		Stages:  &Stages{Graph: func(string) (*graph.Graph, error) { return g, nil }},
+		Stages:  &Stages{Graph: func(string, api.TicketID) (*graph.Graph, error) { return g, nil }},
 		OnError: func(err error) { t.Errorf("loop error: %v", err) }},
 		Config{Reconcile: reconcile.Config{Tick: 30 * time.Second}})
 	if err != nil {

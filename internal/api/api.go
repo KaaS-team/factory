@@ -73,6 +73,7 @@ type Brief struct {
 	Agent    string   `json:"agent,omitempty"` // agent preset name
 	Budget   Budget   `json:"budget"`
 	Workflow string   `json:"workflow,omitempty"`
+	Variant  string   `json:"variant,omitempty"` // the workflow's prompt variant; empty for none
 	Node     string   `json:"node,omitempty"`
 }
 

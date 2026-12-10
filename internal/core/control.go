@@ -84,14 +84,16 @@ func (c *Core) start(ctx context.Context, t api.Ticket, attempt int) (api.Sessio
 	if err != nil {
 		return api.Session{}, err
 	}
-	s, err := c.d.Dispatcher.Dispatch(ctx, c.route(api.Brief{
+	b := c.route(api.Brief{
 		Ticket: t.ID, Attempt: attempt, Name: name,
 		Text: text, Repo: t.Repo, Base: c.cfg.Reconcile.Base,
 		Branch: branchOf(t.ID, attempt), Workflow: t.Workflow, Budget: c.cfg.Budget,
-	}, t))
+	}, t)
+	s, err := c.d.Dispatcher.Dispatch(ctx, b)
 	if err != nil {
 		return s, err
 	}
+	c.briefs[t.ID] = b
 	c.state.Entries[t.ID] = reconcile.Entry{Ticket: t, Phase: api.PhaseRunning, Attempt: attempt, Session: &s, StartedAt: c.d.Clock.Now()}
 	c.sessions[t.ID] = s
 	c.attempts[t.ID] = max(c.attempts[t.ID], attempt)

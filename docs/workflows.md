@@ -14,6 +14,14 @@ back to build.
 A ticket that names a workflow runs `.factory/workflows/<name>.yml`, `.yaml` or `.md` from the repo.
 A name with no such file is an error for that ticket. There is no fallback to another copy.
 
+Prompt variants of a workflow run side by side. Each file `.factory/workflows/<name>@<variant>.yml`,
+`.yaml` or `.md` is one variant. When any exist, a ticket naming `<name>` (or the default,
+`issue-to-pr`) runs one of them, and `<name>.yml` itself is not run. The variant is picked from
+the ticket id, so a ticket keeps its variant across restarts and many tickets split about evenly.
+When a ticket's PR lands, `factory run` writes its ledger line with the workflow, the variant and a
+merged `pr` outcome. `factory metrics --workflow <name>` compares the variants by cost per accepted
+outcome.
+
 Workflows load when a ticket reaches its stage, not when `factory run` starts, so a file that does
 not parse fails the ticket that uses it. `factory doctor` loads every file under
 `.factory/workflows` and prints a failing `workflows` row naming the bad file; a repo without that

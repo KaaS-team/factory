@@ -237,7 +237,7 @@ func TestRunRefusesBadWorkflow(t *testing.T) {
 	if err := os.WriteFile(".factory/workflows/issue-to-pr.yml", []byte(bad), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	_, err := workflowGraph(".", "")
+	_, err := workflowGraph(".", "", "")
 	if err == nil || !strings.Contains(err.Error(), "issue-to-pr.yml") || !strings.Contains(err.Error(), "line 8") || !strings.Contains(err.Error(), "nope") {
 		t.Fatalf("got %v, want the file, line 8 and the variable", err)
 	}

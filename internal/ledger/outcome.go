@@ -3,6 +3,7 @@ package ledger
 import (
 	"cmp"
 	"fmt"
+	"hash/fnv"
 	"slices"
 	"strings"
 )
@@ -107,4 +108,16 @@ func Text(rows []Scored) string {
 		fmt.Fprintf(&b, "%-24s %5d %8d %8d %7d %9.2f %12s\n", r.Key, r.Runs, r.Accepted, r.Rejected, r.Pending, r.CostUSD, per)
 	}
 	return b.String()
+}
+
+// PickVariant assigns a run to one of a workflow's prompt variants, so two variants run side by
+// side. The choice depends only on the run id: the same run always gets the same variant, and a
+// large set of runs splits close to evenly. It returns "" with no variants.
+func PickVariant(runID string, variants []string) string {
+	if len(variants) == 0 {
+		return ""
+	}
+	h := fnv.New32a()
+	_, _ = h.Write([]byte(runID))
+	return variants[int(h.Sum32()%uint32(len(variants)))]
 }

@@ -44,6 +44,7 @@ func (l loopDispatcher) Dispatch(ctx context.Context, b api.Brief) (api.Session,
 		}
 	}
 	l.c.sessions[b.Ticket] = s
+	l.c.briefs[b.Ticket] = b
 	l.c.attempts[b.Ticket] = max(l.c.attempts[b.Ticket], b.Attempt)
 	delete(l.c.warned, b.Ticket)
 	l.c.hub.emit(KindDispatched, b.Ticket, map[string]any{"attempt": b.Attempt, "session": s.Key})

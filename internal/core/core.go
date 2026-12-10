@@ -11,7 +11,9 @@ import (
 	"sync"
 	"time"
 
+	"github.com/KaaS-team/factory/ee/contract"
 	"github.com/KaaS-team/factory/internal/api"
+	"github.com/KaaS-team/factory/internal/dispatch/spend"
 	"github.com/KaaS-team/factory/internal/events"
 	"github.com/KaaS-team/factory/internal/graph"
 	"github.com/KaaS-team/factory/internal/graph/interrupt"
@@ -73,6 +75,9 @@ type Deps struct {
 	Output *events.Relay
 	// Diffs reads an attempt's diff for Core.Diff. Nil serves no diff.
 	Diffs Diffs
+	// EndRun writes a finished run's ledger line (spend.EndRun) with its workflow, prompt variant and
+	// the outcome repo state gave it. Nil writes none.
+	EndRun func(context.Context, spend.RunEnd) error
 }
 
 // Diffs reads the unified diff of one attempt's branch against its base.
@@ -106,6 +111,7 @@ type Core struct {
 	warned   map[api.TicketID]bool // budget steer already sent
 	stages   map[api.TicketID]*stageRun
 	tickets  map[api.TicketID]api.Ticket // last read of each ticket, for prompt templates
+	briefs   map[api.TicketID]api.Brief  // last brief dispatched for each ticket, for its ledger line
 	parked   map[api.TicketID]bool       // handed to a human; still scanned for /factory commands
 }
 
@@ -155,6 +161,7 @@ func New(d Deps, cfg Config) (*Core, error) {
 		attempts: map[api.TicketID]int{}, lastPush: map[api.TicketID]time.Time{},
 		lastObs: map[api.TicketID]api.Observation{}, sessions: map[api.TicketID]api.Session{},
 		warned: map[api.TicketID]bool{}, parked: map[api.TicketID]bool{}, stages: map[api.TicketID]*stageRun{}, tickets: map[api.TicketID]api.Ticket{},
+		briefs: map[api.TicketID]api.Brief{},
 	}
 	if d.Output != nil {
 		d.Output.Connect(c.publishOutput)
@@ -254,6 +261,7 @@ func (c *Core) finish(ctx context.Context, id api.TicketID) {
 		} else {
 			c.record(ctx, lid, api.PhaseMerged)
 		}
+		c.endRun(ctx, lid, "merged", &contract.LedgerOutcome{Kind: "pr", State: "merged"})
 		c.hub.emit(KindMerged, lid, map[string]any{"pr": c.lastObs[lid].PR})
 	}
 	for _, ej := range rep.Ejected {
@@ -264,6 +272,20 @@ func (c *Core) finish(ctx context.Context, id api.TicketID) {
 		c.hub.emit(KindNeedsHuman, eid, map[string]any{"reason": "gate failed"})
 		c.report(c.d.Tracker.Comment(ctx, eid, "Needs a human: gate failed.\n\n"+ej.LogTail))
 	}
+}
+
+// endRun writes the ledger line of a ticket's run that ended with status and outcome: the workflow and
+// prompt variant of its last brief, its last session, its usage and its PR.
+func (c *Core) endRun(ctx context.Context, id api.TicketID, status string, outcome *contract.LedgerOutcome) {
+	if c.d.EndRun == nil {
+		return
+	}
+	s := c.sessions[id]
+	c.report(c.d.EndRun(ctx, spend.RunEnd{
+		Session: s, Brief: c.briefs[id], Team: c.cfg.Team, Status: status,
+		Usage: c.d.Meter.Used(c.meterKey(id, s)).Ticket, PR: c.lastObs[id].PR, EndedAt: c.d.Clock.Now(),
+		Workflow: c.briefs[id].Workflow, Variant: c.briefs[id].Variant, Outcome: outcome,
+	}))
 }
 
 // Events subscribes to the event stream. The channel closes when ctx ends or

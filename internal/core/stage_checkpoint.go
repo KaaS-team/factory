@@ -55,7 +55,7 @@ func (c *Core) restore(ctx context.Context, id api.TicketID) (*stageRun, error) 
 	if err := json.Unmarshal(cp.State, &s); err != nil || s.Node == graph.End {
 		return nil, err
 	}
-	g, err := c.d.Stages.Graph(s.Workflow)
+	g, err := c.d.Stages.Graph(s.Workflow, id)
 	if err != nil {
 		return nil, err
 	}
